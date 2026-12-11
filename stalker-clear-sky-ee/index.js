@@ -14,6 +14,12 @@ const GAMEDATA_DIRS = ['anims', 'configs', 'meshes', 'scripts', 'shaders', 'soun
 const DB_FILE = /\.x?db[0-9a-z]?$/i
 const DB_DIRS = ['patches', 'resources', 'levels', 'localization', 'mp']
 const FSGAME = 'fsgame_cs.ltx'
+// Nexus page of the original (2008) Clear Sky
+const CLASSIC_ID = 'stalkerclearsky'
+// Under "Saved Games", with one subfolder per store
+const SAVES_DIR = 'stalker clear sky - ee'
+// Loose gamedata files the game ships with, and Vortex's own markers
+const STOCK_FILE = /^gamedata[\\/]textures[\\/]intro[\\/][^\\/]+\.mp4$|__folder_managed_by_vortex$|\.vortex_backup$/i
 
 function main (context) {
   context.registerGame({
@@ -32,14 +38,22 @@ function main (context) {
     },
     details: {
       steamAppId: STEAMAPP_ID,
-      gogAppId: GOGAPP_ID
+      gogAppId: GOGAPP_ID,
+      compatibleDownloads: [CLASSIC_ID]
     }
   })
   context.registerInstaller('stalker-clear-sky-ee-mod', 25, testSupportedContent,
     (files, destinationPath) => installContent(context.api, files, destinationPath))
-  context.once(() => context.api.onAsync('did-deploy', profileId =>
-    reportClashes(context.api, profileId)
-      .catch(err => log('warn', 'Clear Sky clash check failed', err.message))))
+  context.registerAction('mod-icons', 300, 'open-ext', {}, 'Open game logs and saves',
+    () => {
+      util.opn(path.join(util.getVortexPath('home'), 'Saved Games', SAVES_DIR))
+        .catch(err => context.api.showErrorNotification(
+          'No logs or saves yet. Start the game once.', err, { allowReport: false }))
+    },
+    () => selectors.activeGameId(context.api.getState()) === GAME_ID)
+  context.once(() => context.api.onAsync('did-deploy', (profileId, deployment) =>
+    checkDeployment(context.api, profileId, deployment)
+      .catch(err => log('warn', 'Clear Sky deployment check failed', err.message))))
   return true
 }
 
@@ -165,7 +179,32 @@ async function findClashes (mods) {
   return clashes
 }
 
-async function reportClashes (api, profileId) {
+// Files under gamedata that no mod deployed: manual installs
+async function findManualFiles (gameDir, deployment) {
+  const deployed = new Set(Object.values(deployment).flat().map(f => f.relPath.toLowerCase()))
+  const files = await walk(gameDir, 'gamedata').catch(err => {
+    if (err.code === 'ENOENT') return []
+    throw err
+  })
+  return files.filter(file => !STOCK_FILE.test(file) && !deployed.has(file.toLowerCase()))
+}
+
+// Shows the warning, or clears an old one when there is nothing left to say
+function warn (api, id, show, message, title, text) {
+  if (!show) return api.dismissNotification(id)
+  api.sendNotification({
+    id,
+    type: 'warning',
+    message,
+    allowSuppress: true,
+    actions: [{
+      title: 'Details',
+      action: () => api.showDialog('info', title, { text }, [{ label: 'Close' }])
+    }]
+  })
+}
+
+async function checkDeployment (api, profileId, deployment) {
   const state = api.getState()
   const profile = state.persistent.profiles[profileId]
   if (!profile || profile.gameId !== GAME_ID) return
@@ -174,26 +213,35 @@ async function reportClashes (api, profileId) {
     .filter(mod => profile.modState?.[mod.id]?.enabled && mod.installationPath)
     .map(mod => ({
       name: mod.attributes?.customFileName || mod.attributes?.name || mod.id,
-      dir: path.join(staging, mod.installationPath)
+      dir: path.join(staging, mod.installationPath),
+      classic: mod.attributes?.downloadGame === CLASSIC_ID
     }))
+
+  const classic = mods.filter(mod => mod.classic).map(mod => mod.name)
+  warn(api, 'stalker-cs-classic-mods', classic.length > 0,
+    `${classic.length} mod(s) made for the original Clear Sky`, 'Mods for the original game',
+    'These come from the original game\'s Nexus page and may not work on Enhanced Edition:\n\n' +
+    classic.join('\n'))
+
+  const game = state.settings.gameMode.discovered[GAME_ID]?.path
+  if (game && deployment) {
+    const manual = await findManualFiles(game, deployment)
+    warn(api, 'stalker-cs-manual-files', manual.length > 0,
+      `${manual.length} file(s) in gamedata were not installed by Vortex`, 'Manually installed files',
+      'Vortex does not manage these, and they can interact with your mods:\n\n' +
+      manual.slice(0, 50).join('\n') + (manual.length > 50 ? `\n... and ${manual.length - 50} more` : ''))
+  }
+
   const clashes = await findClashes(mods)
-  const id = 'stalker-cs-text-clashes'
-  if (clashes.length === 0) return api.dismissNotification(id)
   const text = 'Only one version of each file below is used, so the other mods\' changes to it are lost. ' +
     'Compare them in a diff tool such as WinMerge if you need both.\n\n' +
     clashes.map(c => `${c.file}\n    ${c.mods.join(', ')}`).join('\n')
-  api.sendNotification({
-    id,
-    type: 'warning',
-    message: `${clashes.length} config or script file(s) edited by several mods`,
-    actions: [{
-      title: 'Details',
-      action: () => api.showDialog('info', 'Mods editing the same files', { text }, [{ label: 'Close' }])
-    }]
-  })
+  warn(api, 'stalker-cs-text-clashes', clashes.length > 0,
+    `${clashes.length} config or script file(s) edited by several mods`, 'Mods editing the same files', text)
 }
 
 module.exports = {
   default: main,
-  findClashes
+  findClashes,
+  checkDeployment
 }

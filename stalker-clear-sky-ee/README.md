@@ -13,6 +13,9 @@ Lets Vortex detect the game and install its mods.
 - Skips a mod's `fsgame_cs.ltx` when it only repeats the game's own.
 - Warns after deployment when mods edit the same `.ltx` or `.script` file. It
   does not merge them; no dedicated merge tool was found for this game.
+- Accepts mods from the original Clear Sky Nexus page, with a warning.
+- Warns about files in `gamedata` that Vortex did not install.
+- Opens the game's logs and saves from the Mods page.
 - Leaves FOMOD, multi-variant and unrecognised archives to Vortex's own installers.
 
 ## Installation

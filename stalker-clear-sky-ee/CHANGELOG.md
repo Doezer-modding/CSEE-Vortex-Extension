@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Accepts downloads from the original Clear Sky Nexus page, and warns that they may not work.
+- Warns when `gamedata` holds files Vortex did not install.
+- Adds a button on the Mods page to open the game's logs and saves.
+
 ## 0.2.0
 
 - Packed mods (`.db`, `.xdb`) are installed into `patches` (not yet confirmed in-game).

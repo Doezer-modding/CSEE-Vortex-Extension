@@ -1,7 +1,7 @@
 {
   "name": "Game: S.T.A.L.K.E.R Clear Sky Enhanced Edition",
   "author": "Doezer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "game",
   "description": "Vortex Extension for S.T.A.L.K.E.R Clear Sky Enhanced Edition. Manages mods in the gamedata folder, supports zip and 7z archives."
 }

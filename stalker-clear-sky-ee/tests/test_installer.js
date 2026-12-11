@@ -6,7 +6,9 @@ const fs = require('fs')
 const os = require('os')
 
 const load = Module._load
-Module._load = (name, ...rest) => name === 'vortex-api' ? { fs: {}, util: {} } : load(name, ...rest)
+let staging
+const vortex = { fs: {}, util: {}, selectors: { installPathForGame: () => staging } }
+Module._load = (name, ...rest) => name === 'vortex-api' ? vortex : load(name, ...rest)
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'csee-'))
 function write (rel, text) {
@@ -20,6 +22,7 @@ const extension = require('..')
 extension.default({
   api: { getState: () => ({ settings: { gameMode: { discovered: { stalkerclearskyenhancededition: { path: path.join(tmp, 'game') } } } } }) },
   once () {},
+  registerAction () {},
   registerGame () {},
   registerInstaller (id, priority, t, i) { test = t; install = i }
 })
@@ -70,6 +73,28 @@ async function run () {
   assert.deepStrictEqual(
     await extension.findClashes([{ name: 'one', dir: path.join(tmp, 'one') }, { name: 'two', dir: path.join(tmp, 'two') }]),
     [{ file: p('gamedata/system.ltx'), mods: ['one', 'two'] }])
+  // deployment warnings
+  staging = tmp
+  const shown = {}
+  const api = {
+    getState: () => ({
+      settings: { gameMode: { discovered: { [ID]: { path: path.join(tmp, 'game') } } } },
+      persistent: {
+        profiles: { p: { gameId: ID, modState: { old: { enabled: true } } } },
+        mods: { [ID]: { old: { id: 'old', installationPath: 'one', attributes: { downloadGame: 'stalkerclearsky' } } } }
+      }
+    }),
+    sendNotification: n => { shown[n.id] = n.message },
+    dismissNotification: id => { delete shown[id] }
+  }
+  for (const file of ['configs/mine.ltx', 'configs/deployed.ltx', 'configs/__folder_managed_by_vortex', 'textures/intro/intro_gsc.mp4']) {
+    write('game/gamedata/' + file, '')
+  }
+  await extension.checkDeployment(api, 'p', { '': [{ relPath: p('gamedata/configs/Deployed.ltx') }] })
+  assert.deepStrictEqual(shown, {
+    'stalker-cs-classic-mods': '1 mod(s) made for the original Clear Sky',
+    'stalker-cs-manual-files': '1 file(s) in gamedata were not installed by Vortex'
+  })
   fs.rmSync(tmp, { recursive: true })
   console.log('ok')
 }
