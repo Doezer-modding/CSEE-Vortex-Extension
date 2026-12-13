@@ -3,3 +3,4 @@ __pycache__/
 .omc/
 .claude/
 .sonar/
+nexus-pages/*.zip

@@ -1,0 +1,42 @@
+NAME
+Jade Empire - Special Edition Vortex Extension
+
+SHORT DESCRIPTION
+Vortex support for Jade Empire: Special Edition (GOG). Installs mods into the right folders, makes .tga retextures actually load, asks which variant you want, and can merge .2da tables from several mods. Preview release.
+
+LONG DESCRIPTION (BBCode)
+[size=5][b]Mod Jade Empire: Special Edition with Vortex[/b][/size]
+
+This extension lets Vortex detect the game and manage its mods.
+
+[b]Status: preview, GOG only.[/b] Installing, deploying, the texture swap and purging have been run in Vortex with two face retextures and one outfit mod. Nothing has been checked in game yet. Please report what you see.
+
+[size=4][b]Installing mods[/b][/size]
+[list]
+[*]Puts mod files into override, movies or the game folder.
+[*]Asks which version you want when an archive holds several variants of the same files.
+[*]Warns when a mod replaces a non-English dialogue file or d3d9.dll.
+[/list]
+
+[size=4][b]Retextures that load[/b][/size]
+The game prefers its own .txb textures to a mod's .tga. On deployment, the matching .txb is moved to a txb-set-aside folder. Purging or removing the mod puts it back.
+
+[size=4][b]Mod conflicts page[/b][/size]
+[list]
+[*]Optional merging of .2da tables (off by default), so two mods editing the same table can both apply.
+[*]Lets you choose the value when two mods disagree.
+[*]Lets you choose which mod wins a shared texture.
+[*]While merging is on, Vortex's own .2da conflict warnings are hidden (restart Vortex after changing this).
+[/list]
+
+[size=4][b]Installation[/b][/size]
+[list=1]
+[*]In Vortex, open Extensions.
+[*]Drop the ZIP on the drop area.
+[*]Restart Vortex.
+[/list]
+
+[size=4][b]Reporting a problem[/b][/size]
+Give the mod's name, the layout of its archive and what happened in game.
+
+Source code: https://github.com/Doezer-modding/jade-empire-vortex-extension
