@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0
+
+- First numbered release. Same content as 0.4.0.
+
 ## 0.4.0
 
 - The Mod conflicts page follows Vortex's look and has its own Deploy button.
