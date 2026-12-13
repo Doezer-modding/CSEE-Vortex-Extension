@@ -36,3 +36,19 @@ Remove the extension from Vortex's **Extensions** page and restart.
 Report the store, the mod's name and its archive layout.
 
 [MIT licensed](LICENSE). Game imagery belongs to its respective owners.
+
+The mod list has a "Classic mod" column marking mods downloaded from the original Clear Sky page.
+
+## Unmanaged files page
+
+Lists files in gamedata that Vortex did not install. Ignore them to silence the notification until new ones appear.
+
+## Mod conflicts page
+
+Open "Mod conflicts" in the game's menu. "Merge .ltx files when deploying" is off by default.
+While it is on, Vortex's own conflict warnings are hidden for .ltx files (restart Vortex after changing it).
+With it on, mods that change different settings of the same file both apply; where two mods set
+the same value differently, mod order decides unless you pick a value. Scripts and XML are not merged.
+The assessment lists what each mod adds, removes and edits: settings, functions, menu items and text
+entries, compared with your game files. It does not run the game or judge changes inside existing code,
+and does not look at textures, sounds or other media.

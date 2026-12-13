@@ -2,9 +2,9 @@
 
 Manage mods for **S.T.A.L.K.E.R.: Clear Sky - Enhanced Edition** with Vortex.
 
-**Version 0.3.0 preview: installer tested offline, not yet confirmed in Vortex or in-game.**
+**Version 0.4.0 preview: installer tested offline, not yet confirmed in Vortex or in-game.**
 
-- [Download ZIP](stalker-clear-sky-ee/dist/StalkerClearSkyEE-Vortex-0.3.0.zip) · [Checksum](stalker-clear-sky-ee/dist/StalkerClearSkyEE-Vortex-0.3.0.zip.sha256)
+- [Download ZIP](stalker-clear-sky-ee/dist/StalkerClearSkyEE-Vortex-0.4.0.zip) · [Checksum](stalker-clear-sky-ee/dist/StalkerClearSkyEE-Vortex-0.4.0.zip.sha256)
 - [Installation and compatibility](stalker-clear-sky-ee/README.md)
 - [Changelog](stalker-clear-sky-ee/CHANGELOG.md)
 

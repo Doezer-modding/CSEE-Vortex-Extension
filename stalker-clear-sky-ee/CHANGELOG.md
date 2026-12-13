@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+- The Mod conflicts page follows Vortex's look and has its own Deploy button.
+- New Mod conflicts page: lists settings that mods change to different values, with the original value, and lets you pick one.
+- Optional merging of .ltx files at deployment, so changes to different settings are combined. Off by default.
+- "Classic mod" column in the mod list.
+- "Unmanaged files" page, and an Ignore button on the manual files notification.
+- Merged files are removed once their mods are disabled or merging is turned off.
+- While merging is on, Vortex's own conflict warnings are hidden for .ltx files.
+- The same page lists what each mod adds, removes and edits compared with the current game files, including original Clear Sky mods.
+- Health check: warns when fsgame_cs.ltx does not load the gamedata folder, with a one-click fix.
+- Warns when a ReShade preset mod is enabled and ReShade is not installed.
+
 ## 0.3.0
 
 - Accepts downloads from the original Clear Sky Nexus page, and warns that they may not work.

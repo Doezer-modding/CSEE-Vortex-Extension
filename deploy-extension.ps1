@@ -12,5 +12,6 @@ foreach ($file in $files) {
 if (Test-Path $destination) { Remove-Item -Path $destination -Recurse -Force }
 New-Item -ItemType Directory -Path $destination | Out-Null
 Copy-Item -Path $files -Destination $destination
+Copy-Item -Path (Join-Path $source 'lib') -Destination $destination -Recurse
 
 Write-Host "Deployed to $destination. Restart Vortex."

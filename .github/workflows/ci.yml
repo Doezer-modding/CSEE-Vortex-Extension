@@ -30,6 +30,9 @@ jobs:
       - name: Installer tests
         run: node tests/test_installer.js
 
+      - name: Conflict tests
+        run: node tests/test_conflicts.js
+
       - name: Package tests
         run: python -m unittest discover -s tests -q
 

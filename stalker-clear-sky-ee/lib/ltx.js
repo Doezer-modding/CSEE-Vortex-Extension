@@ -1,0 +1,96 @@
+// X-Ray .ltx settings: compare a mod's file with the original and merge the changes.
+// Text is handled as latin1 so the game's cp1251 bytes survive untouched.
+const HEADER = /^\s*\[([^\]]+)\]/
+
+// Everything after ';' is a comment
+const code = line => line.split(';')[0].trim()
+
+// key -> { section, header, name, value, line }
+function parse (text) {
+  const settings = new Map()
+  let section = ''
+  let header = ''
+  text.split(/\r?\n/).forEach((raw, line) => {
+    const content = code(raw)
+    if (!content) return
+    const head = content.match(HEADER)
+    if (head) {
+      section = head[1].trim().toLowerCase()
+      header = content
+      return
+    }
+    const eq = content.indexOf('=')
+    const name = (eq === -1 ? content : content.slice(0, eq)).trim()
+    settings.set(`[${section}] ${name.toLowerCase()}`, {
+      section, header, name, line, value: eq === -1 ? null : content.slice(eq + 1).trim()
+    })
+  })
+  return settings
+}
+
+const same = (a, b) => (a === null || b === null) ? a === b : a.replace(/\s+/g, '') === b.replace(/\s+/g, '')
+
+// Settings the mod changes or adds, and original settings its file no longer has
+function diff (originalText, modText) {
+  const original = parse(originalText)
+  const mod = parse(modText)
+  const changes = new Map()
+  for (const [key, setting] of mod) {
+    const before = original.get(key)
+    if (!before || !same(before.value, setting.value)) changes.set(key, setting)
+  }
+  const missing = [...original.keys()].filter(key => !mod.has(key))
+  return { original, changes, missing }
+}
+
+// Writes each setting into the text, keeping comments and layout
+function apply (text, settings) {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n'
+  const lines = text.split(/\r?\n/)
+  for (const [key, setting] of settings) {
+    const current = parse(lines.join('\n'))
+    const target = current.get(key)
+    if (target) {
+      if (setting.value === null) continue
+      const raw = lines[target.line]
+      const comment = raw.indexOf(';') === -1 ? '' : ' ' + raw.slice(raw.indexOf(';'))
+      lines[target.line] = `${target.name} = ${setting.value}${comment}`
+      continue
+    }
+    const added = setting.value === null ? setting.name : `${setting.name} = ${setting.value}`
+    const inSection = [...current.values()].filter(s => s.section === setting.section)
+    const head = lines.findIndex(l => code(l).match(HEADER)?.[1].trim().toLowerCase() === setting.section)
+    if (inSection.length) lines.splice(Math.max(...inSection.map(s => s.line)) + 1, 0, added)
+    else if (head !== -1) lines.splice(head + 1, 0, added)
+    else if (!setting.section) lines.unshift(added)
+    else lines.push(setting.header, added)
+  }
+  return lines.join(eol)
+}
+
+// mods: [{ name, text }] in load order, the last one winning.
+// Returns the settings that mods set to different values.
+function conflicts (originalText, mods) {
+  const byKey = new Map()
+  for (const mod of mods) {
+    for (const [key, setting] of diff(originalText, mod.text).changes) {
+      if (!byKey.has(key)) byKey.set(key, [])
+      byKey.get(key).push({ mod: mod.name, value: setting.value })
+    }
+  }
+  const original = parse(originalText)
+  return [...byKey]
+    .filter(([, owners]) => owners.some(o => !same(o.value, owners[0].value)))
+    .map(([key, owners]) => ({ key, original: original.get(key)?.value, owners }))
+}
+
+// Adds one mod's changes to the merged text; a saved choice beats the mod's value
+function mergeInto (mergedText, originalText, modText, choices = {}) {
+  const changes = diff(originalText, modText).changes
+  for (const [key, setting] of changes) {
+    if (choices[key] !== undefined) changes.set(key, { ...setting, value: choices[key] })
+  }
+  return apply(mergedText, changes)
+}
+
+module.exports = { parse, diff, apply, conflicts, mergeInto, same }

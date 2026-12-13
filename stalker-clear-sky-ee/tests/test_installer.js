@@ -7,7 +7,7 @@ const os = require('os')
 
 const load = Module._load
 let staging
-const vortex = { fs: {}, util: {}, selectors: { installPathForGame: () => staging } }
+const vortex = { fs: {}, log () {}, util: { getVortexPath: () => path.join(tmp, 'userData') }, selectors: { installPathForGame: () => staging, activeGameId: () => 'stalkerclearskyenhancededition' } }
 Module._load = (name, ...rest) => name === 'vortex-api' ? vortex : load(name, ...rest)
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'csee-'))
@@ -23,6 +23,9 @@ extension.default({
   api: { getState: () => ({ settings: { gameMode: { discovered: { stalkerclearskyenhancededition: { path: path.join(tmp, 'game') } } } } }) },
   once () {},
   registerAction () {},
+  registerTableAttribute () {}, registerTest () {},
+  registerMerge () {},
+  registerMainPage () {},
   registerGame () {},
   registerInstaller (id, priority, t, i) { test = t; install = i }
 })
@@ -90,11 +93,38 @@ async function run () {
   for (const file of ['configs/mine.ltx', 'configs/deployed.ltx', 'configs/__folder_managed_by_vortex', 'textures/intro/intro_gsc.mp4']) {
     write('game/gamedata/' + file, '')
   }
+  write('one/preset.ini', 'Techniques=Curves@Curves.fx')
+  write('game/fsgame_cs.ltx', '$game_data$ = true| false| $fs_root$| gamedata\\\r\nb = 1')
   await extension.checkDeployment(api, 'p', { '': [{ relPath: p('gamedata/configs/Deployed.ltx') }] })
   assert.deepStrictEqual(shown, {
     'stalker-cs-classic-mods': '1 mod(s) made for the original Clear Sky',
-    'stalker-cs-manual-files': '1 file(s) in gamedata were not installed by Vortex'
+    'stalker-cs-manual-files': '1 file(s) in gamedata were not installed by Vortex',
+    'stalker-cs-gamedata-off': 'The game is not reading the gamedata folder',
+    'stalker-cs-reshade-missing': 'ReShade is required by an enabled mod'
   })
+
+  // ignored files stay quiet until a new one appears
+  const manual = require('../lib/manual')
+  const gameDir = path.join(tmp, 'game')
+  const found = await manual.findManualFiles(gameDir, { '': [{ relPath: p('gamedata/configs/Deployed.ltx') }] })
+  await manual.saveIgnored(ID, found)
+  await extension.checkDeployment(api, 'p', { '': [{ relPath: p('gamedata/configs/Deployed.ltx') }] })
+  assert.ok(!('stalker-cs-manual-files' in shown))
+  write('game/gamedata/configs/new.ltx', 'x')
+  await extension.checkDeployment(api, 'p', { '': [{ relPath: p('gamedata/configs/Deployed.ltx') }] })
+  assert.strictEqual(shown['stalker-cs-manual-files'], '1 file(s) in gamedata were not installed by Vortex')
+  // the page reads what is deployed from Vortex's manifests
+  write('game/vortex.deployment.json', JSON.stringify({ files: [{ relPath: p('gamedata/configs/new.ltx') }] }))
+  const listed = await manual.findManualFiles(gameDir, await manual.readDeployment(gameDir))
+  assert.ok(!listed.includes(p('gamedata/configs/new.ltx')) && listed.includes(p('gamedata/configs/mine.ltx')))
+
+  // the health check's fix rewrites only that line and keeps a backup
+  const result = await extension.checkGameData(api)
+  await result.automaticFix()
+  assert.strictEqual(fs.readFileSync(path.join(tmp, 'game/fsgame_cs.ltx'), 'latin1'),
+    '$game_data$ = true | true | $fs_root$ | gamedata\\\r\nb = 1')
+  assert.ok(fs.existsSync(path.join(tmp, 'game/fsgame_cs.ltx.bak')))
+  assert.strictEqual(await extension.checkGameData(api), undefined)
   fs.rmSync(tmp, { recursive: true })
   console.log('ok')
 }

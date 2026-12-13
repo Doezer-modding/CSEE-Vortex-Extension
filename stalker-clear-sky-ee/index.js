@@ -1,7 +1,12 @@
 // Vortex extension for S.T.A.L.K.E.R. Clear Sky Enhanced Edition
 const path = require('path')
-const { readFile, readdir } = require('fs').promises
+const { copyFile, readFile, writeFile } = require('fs').promises
 const { fs, log, selectors, util } = require('vortex-api')
+const merging = require('./lib/merge')
+const manual = require('./lib/manual')
+
+const PAGE_ID = 'stalker-cs-conflicts'
+const FILES_PAGE_ID = 'stalker-cs-unmanaged'
 
 const GAME_ID = 'stalkerclearskyenhancededition'
 const STEAMAPP_ID = '2427420'
@@ -14,14 +19,17 @@ const GAMEDATA_DIRS = ['anims', 'configs', 'meshes', 'scripts', 'shaders', 'soun
 const DB_FILE = /\.x?db[0-9a-z]?$/i
 const DB_DIRS = ['patches', 'resources', 'levels', 'localization', 'mp']
 const FSGAME = 'fsgame_cs.ltx'
+// Loose files are only read when this fsgame line is set like this
+const GAME_DATA_LINE = '$game_data$ = true | true | $fs_root$ | gamedata\\'
+const GAME_DATA_RE = /^[ \t]*\$game_data\$[ \t]*=[^\r\n]*/m
+const RESHADE_URL = 'https://reshade.me'
 // Nexus page of the original (2008) Clear Sky
 const CLASSIC_ID = 'stalkerclearsky'
 // Under "Saved Games", with one subfolder per store
 const SAVES_DIR = 'stalker clear sky - ee'
-// Loose gamedata files the game ships with, and Vortex's own markers
-const STOCK_FILE = /^gamedata[\\/]textures[\\/]intro[\\/][^\\/]+\.mp4$|__folder_managed_by_vortex$|\.vortex_backup$/i
 
 function main (context) {
+  const merger = merging.create(context.api, GAME_ID, CLASSIC_ID)
   context.registerGame({
     id: GAME_ID,
     name: 'S.T.A.L.K.E.R Clear Sky Enhanced Edition',
@@ -39,7 +47,9 @@ function main (context) {
     details: {
       steamAppId: STEAMAPP_ID,
       gogAppId: GOGAPP_ID,
-      compatibleDownloads: [CLASSIC_ID]
+      compatibleDownloads: [CLASSIC_ID],
+      // merged files are not conflicts; the Mod conflicts page lists them
+      ignoreConflicts: merger.hidden ? ['**/*.ltx'] : []
     }
   })
   context.registerInstaller('stalker-clear-sky-ee-mod', 25, testSupportedContent,
@@ -51,10 +61,50 @@ function main (context) {
           'No logs or saves yet. Start the game once.', err, { allowReport: false }))
     },
     () => selectors.activeGameId(context.api.getState()) === GAME_ID)
-  context.once(() => context.api.onAsync('did-deploy', (profileId, deployment) =>
-    checkDeployment(context.api, profileId, deployment)
-      .catch(err => log('warn', 'Clear Sky deployment check failed', err.message))))
+  context.registerTableAttribute('mods', classicColumn(context.api))
+  context.registerTest('stalker-cs-gamedata', 'gamemode-activated', () => checkGameData(context.api))
+  context.registerMerge(merger.test, merger.merge, '')
+  context.registerMainPage('conflict', 'Mod conflicts', props => require('./lib/page')(props), {
+    id: PAGE_ID,
+    group: 'per-game',
+    visible: () => selectors.activeGameId(context.api.getState()) === GAME_ID,
+    props: () => ({ api: context.api, merger })
+  })
+  context.registerMainPage('open-ext', 'Unmanaged files', manual.Page, {
+    id: FILES_PAGE_ID,
+    group: 'per-game',
+    visible: () => selectors.activeGameId(context.api.getState()) === GAME_ID,
+    props: () => ({ api: context.api, gameId: GAME_ID })
+  })
+  context.once(() => {
+    context.api.onAsync('will-deploy', profileId => merger.prepare(profileId)
+      .catch(err => context.api.showErrorNotification('Clear Sky: files will not be merged', err)))
+    context.api.onAsync('did-deploy', (profileId, deployment) =>
+      checkDeployment(context.api, profileId, deployment, merger.settings.enabled)
+        .catch(err => log('warn', 'Clear Sky deployment check failed', err.message)))
+  })
   return true
+}
+
+// Column in the mod list marking mods downloaded from the original game's page
+function classicColumn (api) {
+  const calc = mod => mod.attributes?.downloadGame === CLASSIC_ID ? 'Original Clear Sky' : ''
+  return {
+    id: 'stalker-cs-classic',
+    name: 'Classic mod',
+    description: 'Made for the original Clear Sky, may not work on Enhanced Edition',
+    placement: 'table',
+    position: 60,
+    isDefaultVisible: true,
+    isToggleable: true,
+    isSortable: true,
+    edit: {},
+    condition: () => selectors.activeGameId(api.getState()) === GAME_ID,
+    calc,
+    customRenderer: mod => calc(mod)
+      ? require('react').createElement('span', { className: 'label label-info' }, calc(mod))
+      : null
+  }
 }
 
 function findGame () {
@@ -149,21 +199,11 @@ async function installContent (api, files, destinationPath) {
   return { instructions }
 }
 
-async function walk (root, dir = '') {
-  const found = []
-  for (const entry of await readdir(path.join(root, dir), { withFileTypes: true })) {
-    const rel = path.join(dir, entry.name)
-    if (entry.isDirectory()) found.push(...await walk(root, rel))
-    else found.push(rel)
-  }
-  return found
-}
-
 // mods: [{ name, dir }]. Returns the .ltx and .script files that mods disagree on.
 async function findClashes (mods) {
   const byFile = new Map()
   for (const mod of mods) {
-    for (const file of await walk(mod.dir)) {
+    for (const file of await manual.walk(mod.dir)) {
       if (!/\.(ltx|script)$/i.test(file)) continue
       const key = file.toLowerCase()
       if (!byFile.has(key)) byFile.set(key, [])
@@ -179,18 +219,60 @@ async function findClashes (mods) {
   return clashes
 }
 
-// Files under gamedata that no mod deployed: manual installs
-async function findManualFiles (gameDir, deployment) {
-  const deployed = new Set(Object.values(deployment).flat().map(f => f.relPath.toLowerCase()))
-  const files = await walk(gameDir, 'gamedata').catch(err => {
-    if (err.code === 'ENOENT') return []
-    throw err
-  })
-  return files.filter(file => !STOCK_FILE.test(file) && !deployed.has(file.toLowerCase()))
+const fields = line => line.split(';')[0].replace(/\s+/g, '').toLowerCase()
+
+// True when fsgame_cs.ltx lets the game read the gamedata folder
+function isGameDataEnabled (text) {
+  const line = text.match(GAME_DATA_RE)
+  return line !== null && fields(line[0]) === fields(GAME_DATA_LINE)
+}
+
+// Rewrites the line, or adds it, keeping a copy of the previous file
+async function enableGameData (file) {
+  const text = await readFile(file, 'latin1')
+  await copyFile(file, file + '.bak')
+  await writeFile(file, GAME_DATA_RE.test(text)
+    ? text.replace(GAME_DATA_RE, () => GAME_DATA_LINE)
+    : GAME_DATA_LINE + '\r\n' + text, 'latin1')
+}
+
+// Health check: undefined when fine, otherwise a Vortex test result with a fix
+async function checkGameData (api) {
+  const state = api.getState()
+  if (selectors.activeGameId(state) !== GAME_ID) return undefined
+  const game = state.settings.gameMode.discovered[GAME_ID]?.path
+  if (!game) return undefined
+  const file = path.join(game, FSGAME)
+  const text = await readFile(file, 'latin1').catch(() => null)
+  if (text === null || isGameDataEnabled(text)) return undefined
+  return {
+    severity: 'warning',
+    description: {
+      short: 'The game is not reading the gamedata folder',
+      long: `Mods will have no effect until this line in ${FSGAME} reads:\n\n${GAME_DATA_LINE}\n\n` +
+        `The fix saves the current file as ${FSGAME}.bak.`
+    },
+    automaticFix: () => enableGameData(file)
+  }
+}
+
+// Mods shipping a ReShade preset: an .ini at their root that lists techniques
+async function findPresets (mods) {
+  const names = []
+  for (const mod of mods) {
+    for (const file of await manual.walk(mod.dir)) {
+      if (file.includes(path.sep) || !/\.ini$/i.test(file)) continue
+      if (/^Techniques=/m.test(await readFile(path.join(mod.dir, file), 'latin1'))) {
+        names.push(mod.name)
+        break
+      }
+    }
+  }
+  return names
 }
 
 // Shows the warning, or clears an old one when there is nothing left to say
-function warn (api, id, show, message, title, text) {
+function warn (api, id, show, message, title, text, extra = []) {
   if (!show) return api.dismissNotification(id)
   api.sendNotification({
     id,
@@ -200,11 +282,11 @@ function warn (api, id, show, message, title, text) {
     actions: [{
       title: 'Details',
       action: () => api.showDialog('info', title, { text }, [{ label: 'Close' }])
-    }]
+    }, ...extra]
   })
 }
 
-async function checkDeployment (api, profileId, deployment) {
+async function checkDeployment (api, profileId, deployment, merging = false) {
   const state = api.getState()
   const profile = state.persistent.profiles[profileId]
   if (!profile || profile.gameId !== GAME_ID) return
@@ -224,24 +306,50 @@ async function checkDeployment (api, profileId, deployment) {
     classic.join('\n'))
 
   const game = state.settings.gameMode.discovered[GAME_ID]?.path
+  if (game) {
+    const fsgame = await readFile(path.join(game, FSGAME), 'latin1').catch(() => null)
+    warn(api, 'stalker-cs-gamedata-off', fsgame !== null && !isGameDataEnabled(fsgame),
+      'The game is not reading the gamedata folder', 'gamedata is disabled',
+      `Mods will have no effect until this line in ${FSGAME} reads:\n\n${GAME_DATA_LINE}`,
+      [{ title: 'Fix', action: dismiss => enableGameData(path.join(game, FSGAME)).then(dismiss)
+        .catch(err => api.showErrorNotification('Could not edit ' + FSGAME, err)) }])
+
+    // ReShade writes ReShade.ini next to the game's executable when it is set up
+    const presets = await findPresets(mods)
+    const reshade = await readFile(path.join(game, 'ReShade.ini')).then(() => true, () => false)
+    warn(api, 'stalker-cs-reshade-missing', presets.length > 0 && !reshade,
+      'ReShade is required by an enabled mod', 'ReShade is not installed',
+      'These mods are ReShade presets and do nothing without ReShade:\n\n' + presets.join('\n') +
+      `\n\nInstall ReShade on xrEngine.exe in ${game}, include the effects the preset lists, ` +
+      'then select the preset in the ReShade menu.',
+      [{ title: 'Get ReShade', action: () => util.opn(RESHADE_URL).catch(() => null) }])
+  }
   if (game && deployment) {
-    const manual = await findManualFiles(game, deployment)
-    warn(api, 'stalker-cs-manual-files', manual.length > 0,
-      `${manual.length} file(s) in gamedata were not installed by Vortex`, 'Manually installed files',
+    const files = await manual.findManualFiles(game, deployment)
+    const ignored = await manual.loadIgnored(GAME_ID)
+    const fresh = files.filter(file => !ignored.has(file.toLowerCase()))
+    warn(api, manual.NOTIFICATION, fresh.length > 0,
+      `${fresh.length} file(s) in gamedata were not installed by Vortex`, 'Manually installed files',
       'Vortex does not manage these, and they can interact with your mods:\n\n' +
-      manual.slice(0, 50).join('\n') + (manual.length > 50 ? `\n... and ${manual.length - 50} more` : ''))
+      fresh.slice(0, 50).join('\n') + (fresh.length > 50 ? `\n... and ${fresh.length - 50} more` : ''),
+      [
+        { title: 'Review', action: () => api.events.emit('show-main-page', FILES_PAGE_ID) },
+        { title: 'Ignore', action: dismiss => manual.saveIgnored(GAME_ID, files).then(dismiss)
+          .catch(err => api.showErrorNotification('Could not save the ignore list', err)) }
+      ])
   }
 
   const clashes = await findClashes(mods)
-  const text = 'Only one version of each file below is used, so the other mods\' changes to it are lost. ' +
-    'Compare them in a diff tool such as WinMerge if you need both.\n\n' +
-    clashes.map(c => `${c.file}\n    ${c.mods.join(', ')}`).join('\n')
-  warn(api, 'stalker-cs-text-clashes', clashes.length > 0,
-    `${clashes.length} config or script file(s) edited by several mods`, 'Mods editing the same files', text)
+  const text = 'Open the Mod conflicts page to see which settings clash and to turn merging on. ' +
+    'Without merging, one mod wins each whole file.'
+  warn(api, 'stalker-cs-text-clashes', !merging && clashes.length > 0,
+    `${clashes.length} config or script file(s) edited by several mods`, 'Mods editing the same files', text,
+    [{ title: 'Review', action: () => api.events.emit('show-main-page', PAGE_ID) }])
 }
 
 module.exports = {
   default: main,
   findClashes,
+  checkGameData,
   checkDeployment
 }
