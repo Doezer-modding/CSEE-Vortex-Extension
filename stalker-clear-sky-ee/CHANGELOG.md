@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Prototype: **Assistant** page to ask Claude about your setup. Bring your own Anthropic API key (stored encrypted with the OS keychain when available); you tick what is sent (enabled mods, end of vortex.log, end of the game log), with your user name removed from paths. Not in the published ZIP until released.
+- Prototype: **Assistant** page to ask Claude about your setup. Bring your own API key (Anthropic, or any OpenAI-compatible service such as OpenRouter or a local Ollama through a configurable base URL) (stored encrypted with the OS keychain when available); you tick what is sent (enabled mods, end of vortex.log, end of the game log), with your user name removed from paths. Not in the published ZIP until released.
 
 ## 1.0.0
 

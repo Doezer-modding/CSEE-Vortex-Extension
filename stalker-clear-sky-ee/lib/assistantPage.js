@@ -13,7 +13,7 @@ const fit = { height: 'auto', flex: '0 0 auto' }
 
 // deps: { settings, mods(), readLog(key) }
 function Page ({ deps }) {
-  const [config, setConfig] = React.useState({ apiKey: '', model: assistant.DEFAULT_MODEL })
+  const [config, setConfig] = React.useState({ provider: 'anthropic', baseUrl: assistant.PROVIDERS.anthropic.baseUrl, apiKey: '', model: assistant.DEFAULT_MODEL })
   const [sources, setSources] = React.useState({ mods: true, vortexLog: false, gameLog: false })
   const [history, setHistory] = React.useState([])
   const [draft, setDraft] = React.useState('')
@@ -45,7 +45,7 @@ function Page ({ deps }) {
     try {
       const mods = sources.mods ? await deps.mods() : []
       const context = await assistant.buildContext({ sources, mods, readLog: deps.readLog })
-      const answer = await assistant.ask({ apiKey: config.apiKey, model: config.model, history: next, context })
+      const answer = await assistant.ask({ provider: config.provider, baseUrl: config.baseUrl, apiKey: config.apiKey, model: config.model, history: next, context })
       if (mounted.current) setHistory([...next, { role: 'assistant', content: answer || '(empty answer)' }])
     } catch (err) {
       if (mounted.current) setError(err.message)
@@ -64,9 +64,15 @@ function Page ({ deps }) {
     h(MainPage.Header, null, h('h3', null, 'Assistant (prototype)')),
     h(MainPage.Body, null,
       h('div', { style: { maxWidth: 900, ...fit } },
-        h('p', null, 'Ask Claude about your setup. You use your own Anthropic API key. It stays on this PC and is sent only to api.anthropic.com, together with the context ticked below (your user name is removed from paths).'),
+        h('p', null, 'Ask Claude about your setup. You use your own Anthropic API key. It stays on this PC and is sent only to the base URL set in Settings (Anthropic by default), together with the context ticked below (your user name is removed from paths).'),
         h('details', { open: !config.apiKey, style: { marginBottom: 12 } },
           h('summary', null, 'Settings'),
+          h('label', { style: { display: 'block' } }, 'API format',
+            h('select', { className: 'form-control', value: config.provider, onChange: e => { const provider = e.target.value; setConfig({ ...config, provider, baseUrl: assistant.PROVIDERS[provider].baseUrl, model: assistant.PROVIDERS[provider].model }) } },
+              h('option', { value: 'anthropic' }, 'Anthropic (Messages API)'),
+              h('option', { value: 'openai' }, 'OpenAI-compatible (OpenRouter, Ollama, LM Studio...)'))),
+          h('label', { style: { display: 'block' } }, 'Base URL',
+            h('input', { type: 'text', className: 'form-control', value: config.baseUrl, onChange: e => setConfig({ ...config, baseUrl: e.target.value }) })),
           h('label', { style: { display: 'block' } }, 'API key',
             h('input', { type: 'password', className: 'form-control', autoComplete: 'off', value: config.apiKey, onChange: e => setConfig({ ...config, apiKey: e.target.value }) })),
           h('label', { style: { display: 'block' } }, 'Model',

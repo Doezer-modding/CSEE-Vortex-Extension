@@ -64,43 +64,77 @@ function buildRequest ({ model = DEFAULT_MODEL, history, context }) {
   }
 }
 
-// Node https rather than fetch: no CORS, and it always exists in Vortex's Electron.
-function httpsPost (body, apiKey) {
+// Providers: 'anthropic' (Messages API) or 'openai' (Chat Completions, as served by
+// OpenRouter, Ollama, LM Studio, vLLM...). baseUrl is the API root, e.g.
+// https://openrouter.ai/api/v1 ; the endpoint path is appended here.
+const PROVIDERS = {
+  anthropic: { baseUrl: 'https://api.anthropic.com', path: '/v1/messages', model: DEFAULT_MODEL },
+  openai: { baseUrl: 'https://openrouter.ai/api/v1', path: '/chat/completions', model: 'anthropic/claude-sonnet-5-5' }
+}
+
+function endpoint (provider, baseUrl) {
+  const spec = PROVIDERS[provider]
+  if (!spec) throw new Error(`Unknown API format: ${provider}`)
+  let url
+  try { url = new URL((baseUrl || spec.baseUrl).trim().replace(/\/+$/, '') + spec.path) } catch (err) { throw new Error('The API base URL is not valid.') }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) {
+    throw new Error('The API base URL must use https (http is only allowed for localhost).')
+  }
+  return url
+}
+
+function buildBody ({ provider = 'anthropic', model, history, context }) {
+  const request = buildRequest({ model: model || PROVIDERS[provider].model, history, context })
+  if (provider === 'anthropic') return request
+  const { system, messages, ...rest } = request
+  return { ...rest, messages: [{ role: 'system', content: system }, ...messages] }
+}
+
+// Node http(s) rather than fetch: no CORS, and it always exists in Vortex's Electron.
+function post (url, headers, body) {
   return new Promise((resolve, reject) => {
     const payload = JSON.stringify(body)
-    const request = https.request({
-      host: 'api.anthropic.com',
-      path: '/v1/messages',
+    const client = url.protocol === 'http:' ? require('http') : https
+    const request = client.request(url, {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'content-length': Buffer.byteLength(payload),
-        'x-api-key': apiKey,
-        'anthropic-version': API_VERSION
-      },
+      headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload), ...headers },
       timeout: 60000
     }, response => {
       const chunks = []
       response.on('data', chunk => chunks.push(chunk))
       response.on('end', () => resolve({ status: response.statusCode, body: Buffer.concat(chunks).toString('utf8') }))
     })
-    request.on('timeout', () => request.destroy(new Error('The request to the Claude API timed out.')))
+    request.on('timeout', () => request.destroy(new Error('The request to the API timed out.')))
     request.on('error', reject)
     request.end(payload)
   })
 }
 
-async function ask ({ apiKey, model, history, context, post = httpsPost }) {
-  if (!apiKey) throw new Error('Add your Anthropic API key first.')
-  const { status, body } = await post(buildRequest({ model, history, context }), apiKey)
+function parseAnswer (provider, data) {
+  if (provider === 'anthropic') {
+    return (data.content || []).filter(block => block.type === 'text').map(block => block.text).join('\n').trim()
+  }
+  const content = data.choices?.[0]?.message?.content
+  return (Array.isArray(content) ? content.map(part => part.text || '').join('\n') : content || '').trim()
+}
+
+async function ask ({ provider = 'anthropic', baseUrl, apiKey, model, history, context, send = post }) {
+  const url = endpoint(provider, baseUrl)
+  if (!apiKey && !(url.protocol === 'http:')) throw new Error('Add your API key first.')
+  const headers = provider === 'anthropic'
+    ? { 'x-api-key': apiKey, 'anthropic-version': API_VERSION }
+    : (apiKey ? { authorization: `Bearer ${apiKey}` } : {})
+  const { status, body } = await send(url, headers, buildBody({ provider, model, history, context }))
   let data
-  try { data = JSON.parse(body) } catch (err) { throw new Error(`Unexpected response from the Claude API (HTTP ${status}).`) }
+  try { data = JSON.parse(body) } catch (err) { throw new Error(`Unexpected response from ${url.host} (HTTP ${status}).`) }
   if (status >= 400) {
+    const detail = data?.error?.message || (typeof data?.error === 'string' ? data.error : 'unknown error')
     throw new Error(status === 401
       ? 'The API key was rejected (HTTP 401). Check it in the settings.'
-      : `Claude API error (HTTP ${status}): ${data?.error?.message || 'unknown error'}`)
+      : `API error from ${url.host} (HTTP ${status}): ${detail}`)
   }
-  return (data.content || []).filter(block => block.type === 'text').map(block => block.text).join('\n').trim()
+  return parseAnswer(provider, data)
 }
 
 // Key file in Vortex's user data folder; encrypted with the OS keychain when Electron offers it.
@@ -114,17 +148,18 @@ function settingsStore (fs, directory, safeStorage) {
         const data = JSON.parse(await fs.readFile(file, 'utf8'))
         const apiKey = !data.apiKey ? ''
           : data.encrypted ? safeStorage.decryptString(Buffer.from(data.apiKey, 'base64')) : data.apiKey
-        return { apiKey, model: data.model || DEFAULT_MODEL }
+        const provider = PROVIDERS[data.provider] ? data.provider : 'anthropic'
+        return { provider, baseUrl: data.baseUrl || PROVIDERS[provider].baseUrl, apiKey, model: data.model || PROVIDERS[provider].model }
       } catch (err) {
-        if (err.code === 'ENOENT') return { apiKey: '', model: DEFAULT_MODEL }
+        if (err.code === 'ENOENT') return { provider: 'anthropic', baseUrl: PROVIDERS.anthropic.baseUrl, apiKey: '', model: DEFAULT_MODEL }
         throw err
       }
     },
-    async save ({ apiKey, model }) {
+    async save ({ provider, baseUrl, apiKey, model }) {
       const stored = apiKey && encrypt ? safeStorage.encryptString(apiKey).toString('base64') : apiKey
-      await fs.writeFile(file, JSON.stringify({ apiKey: stored, encrypted: Boolean(apiKey && encrypt), model: model || DEFAULT_MODEL }), 'utf8')
+      await fs.writeFile(file, JSON.stringify({ provider, baseUrl, apiKey: stored, encrypted: Boolean(apiKey && encrypt), model }), 'utf8')
     }
   }
 }
 
-module.exports = { ask, buildContext, buildRequest, settingsStore, redact, tail, DEFAULT_MODEL, SYSTEM_PROMPT }
+module.exports = { ask, buildBody, endpoint, PROVIDERS, buildContext, buildRequest, settingsStore, redact, tail, DEFAULT_MODEL, SYSTEM_PROMPT }

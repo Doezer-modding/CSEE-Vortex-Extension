@@ -30,29 +30,52 @@ async function main () {
   assert.deepStrictEqual(Object.keys(request.messages[0]), ['role', 'content'])
   assert.ok(request.system.includes('CTX'))
 
-  // API call: key goes to the poster only, errors are readable
+  // Anthropic call: key goes to the sender only, errors are readable
   let seen
-  const reply = await assistant.ask({ apiKey: 'k', history: [{ role: 'user', content: 'hi' }], context: '', post: async (body, key) => {
-    seen = { body, key }
+  const reply = await assistant.ask({ apiKey: 'k', history: [{ role: 'user', content: 'hi' }], context: 'C', send: async (url, headers, body) => {
+    seen = { url, headers, body }
     return { status: 200, body: JSON.stringify({ content: [{ type: 'text', text: 'one' }, { type: 'text', text: 'two' }] }) }
   } })
   assert.strictEqual(reply, 'one\ntwo')
-  assert.strictEqual(seen.key, 'k')
-  assert.ok(!JSON.stringify(seen.body).includes('"k"'))
-  const failing = status => assistant.ask({ apiKey: 'k', history: [], post: async () => ({ status, body: '{"error":{"message":"bad"}}' }) })
+  assert.strictEqual(seen.url.href, 'https://api.anthropic.com/v1/messages')
+  assert.strictEqual(seen.headers['x-api-key'], 'k')
+  assert.ok(!JSON.stringify(seen.body).includes('"k"') && seen.body.system.includes('C'))
+  const failing = (status, extra = {}) => assistant.ask({ apiKey: 'k', history: [], ...extra, send: async () => ({ status, body: '{"error":{"message":"bad"}}' }) })
   await assert.rejects(failing(401), /rejected/)
   await assert.rejects(failing(529), /HTTP 529.*bad/)
   await assert.rejects(assistant.ask({ history: [] }), /API key/)
 
+  // OpenAI-compatible call (OpenRouter): custom base URL, bearer key, system message first
+  const router = await assistant.ask({ provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1/', apiKey: 'or', history: [{ role: 'user', content: 'hi' }], context: 'C', send: async (url, headers, body) => {
+    seen = { url, headers, body }
+    return { status: 200, body: JSON.stringify({ choices: [{ message: { content: 'hello' } }] }) }
+  } })
+  assert.strictEqual(router, 'hello')
+  assert.strictEqual(seen.url.href, 'https://openrouter.ai/api/v1/chat/completions')
+  assert.strictEqual(seen.headers.authorization, 'Bearer or')
+  assert.deepStrictEqual(seen.body.messages.map(m => m.role), ['system', 'user'])
+  assert.strictEqual(seen.body.model, 'anthropic/claude-sonnet-5-5')
+  assert.ok(!('system' in seen.body))
+
+  // base URL safety: https only, except a local server, which needs no key
+  await assert.rejects(failing(200, { baseUrl: 'http://example.com' }), /https/)
+  await assert.rejects(failing(200, { baseUrl: 'not a url' }), /not valid/)
+  await assert.rejects(failing(200, { provider: 'x' }), /Unknown/)
+  const local = await assistant.ask({ provider: 'openai', baseUrl: 'http://localhost:11434/v1', model: 'llama3', history: [], send: async (url, headers) => {
+    assert.deepStrictEqual(headers, {})
+    return { status: 200, body: JSON.stringify({ choices: [{ message: { content: [{ text: 'ok' }] } }] }) }
+  } })
+  assert.strictEqual(local, 'ok')
+
   // settings: plain without OS encryption, encrypted when offered
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-assistant-'))
   const plain = assistant.settingsStore(fs.promises, dir)
-  assert.deepStrictEqual(await plain.load(), { apiKey: '', model: assistant.DEFAULT_MODEL })
-  await plain.save({ apiKey: 'sk-test', model: 'm' })
-  assert.deepStrictEqual(await plain.load(), { apiKey: 'sk-test', model: 'm' })
+  assert.deepStrictEqual(await plain.load(), { provider: 'anthropic', baseUrl: 'https://api.anthropic.com', apiKey: '', model: assistant.DEFAULT_MODEL })
+  await plain.save({ provider: 'openai', baseUrl: 'https://x/v1', apiKey: 'sk-test', model: 'm' })
+  assert.deepStrictEqual(await plain.load(), { provider: 'openai', baseUrl: 'https://x/v1', apiKey: 'sk-test', model: 'm' })
   const safe = { isEncryptionAvailable: () => true, encryptString: s => Buffer.from(s.split('').reverse().join('')), decryptString: b => b.toString().split('').reverse().join('') }
   const secure = assistant.settingsStore(fs.promises, dir, safe)
-  await secure.save({ apiKey: 'sk-test', model: 'm' })
+  await secure.save({ provider: 'anthropic', apiKey: 'sk-test', model: 'm' })
   assert.ok(!fs.readFileSync(path.join(dir, 'stalker-cs-assistant.json'), 'utf8').includes('sk-test'))
   assert.strictEqual((await secure.load()).apiKey, 'sk-test')
 
@@ -70,7 +93,7 @@ async function main () {
   const Page = require('../lib/assistantPage')
   Module._load = load
   const text = JSON.stringify(Page({ deps: { settings: plain, mods: async () => [], readLog: async () => '' } }))
-  for (const expected of ['Assistant (prototype)', 'API key', 'api.anthropic.com', 'Enabled mods and load order', 'End of vortex.log', 'Send (Ctrl+Enter)']) {
+  for (const expected of ['Assistant (prototype)', 'API key', 'Base URL', 'OpenAI-compatible', 'Enabled mods and load order', 'End of vortex.log', 'Send (Ctrl+Enter)']) {
     assert.ok(text.includes(expected), expected)
   }
 }
