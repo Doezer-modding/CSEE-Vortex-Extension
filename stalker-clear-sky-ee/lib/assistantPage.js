@@ -64,7 +64,7 @@ function Page ({ deps }) {
     h(MainPage.Header, null, h('h3', null, 'Assistant (prototype)')),
     h(MainPage.Body, null,
       h('div', { style: { maxWidth: 900, ...fit } },
-        h('p', null, 'Ask Claude about your setup. You use your own Anthropic API key. It stays on this PC and is sent only to the base URL set in Settings (Anthropic by default), together with the context ticked below (your user name is removed from paths).'),
+        h('p', null, 'Ask Claude about your setup. You use your own API key. It stays on this PC and is sent only to the base URL set in Settings (Anthropic by default), together with the context ticked below (your user name is removed from paths).'),
         h('details', { open: !config.apiKey, style: { marginBottom: 12 } },
           h('summary', null, 'Settings'),
           h('label', { style: { display: 'block' } }, 'API format',
