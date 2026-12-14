@@ -55,6 +55,7 @@ async function main () {
   assert.strictEqual(seen.headers.authorization, 'Bearer or')
   assert.deepStrictEqual(seen.body.messages.map(m => m.role), ['system', 'user'])
   assert.strictEqual(seen.body.model, 'anthropic/claude-haiku-5-5')
+  assert.ok(assistant.SUGGESTED_MODELS.openai.includes('openai/gpt-5.6-luna'))
   assert.ok(!('system' in seen.body))
 
   // base URL safety: https only, except a local server, which needs no key

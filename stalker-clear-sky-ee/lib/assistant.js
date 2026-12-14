@@ -72,6 +72,12 @@ const PROVIDERS = {
   openai: { baseUrl: 'https://openrouter.ai/api/v1', path: '/chat/completions', model: 'anthropic/claude-haiku-5-5' }
 }
 
+// Suggestions only: the model field stays free text
+const SUGGESTED_MODELS = {
+  anthropic: ['claude-haiku-5-5', 'claude-sonnet-5-5'],
+  openai: ['anthropic/claude-haiku-5-5', 'openai/gpt-5.6-luna']
+}
+
 function endpoint (provider, baseUrl) {
   const spec = PROVIDERS[provider]
   if (!spec) throw new Error(`Unknown API format: ${provider}`)
@@ -162,4 +168,4 @@ function settingsStore (fs, directory, safeStorage) {
   }
 }
 
-module.exports = { ask, buildBody, endpoint, PROVIDERS, buildContext, buildRequest, settingsStore, redact, tail, DEFAULT_MODEL, SYSTEM_PROMPT }
+module.exports = { SUGGESTED_MODELS, ask, buildBody, endpoint, PROVIDERS, buildContext, buildRequest, settingsStore, redact, tail, DEFAULT_MODEL, SYSTEM_PROMPT }
