@@ -169,6 +169,17 @@ function parseAnswer (provider, data) {
   return (Array.isArray(content) ? content.map(part => part.text || '').join('\n') : content || '').trim()
 }
 
+// Exactly what ask() will transmit, for the preview: URL, headers (key masked) and JSON body.
+function preview ({ provider = 'anthropic', baseUrl, apiKey, model, history, context }) {
+  const url = endpoint(provider, baseUrl)
+  const mask = apiKey ? `${apiKey.slice(0, 4)}…(${apiKey.length} characters, hidden)` : '(none)'
+  const headers = provider === 'anthropic'
+    ? { 'x-api-key': mask, 'anthropic-version': API_VERSION }
+    : (apiKey ? { authorization: `Bearer ${mask}` } : {})
+  const body = buildBody({ provider, model, history, context })
+  return { url: url.href, host: url.host, headers, body, text: JSON.stringify(body, null, 2) }
+}
+
 async function ask ({ provider = 'anthropic', baseUrl, apiKey, model, history, context, send = post }) {
   const url = endpoint(provider, baseUrl)
   if (!apiKey && !(url.protocol === 'http:')) throw new Error('Add your API key first.')
@@ -212,4 +223,4 @@ function settingsStore (fs, directory, safeStorage) {
   }
 }
 
-module.exports = { feedbackLinks, PRESETS, SUGGESTED_MODELS, ask, buildBody, endpoint, PROVIDERS, buildContext, buildRequest, settingsStore, redact, tail, DEFAULT_MODEL, SYSTEM_PROMPT }
+module.exports = { preview, feedbackLinks, PRESETS, SUGGESTED_MODELS, ask, buildBody, endpoint, PROVIDERS, buildContext, buildRequest, settingsStore, redact, tail, DEFAULT_MODEL, SYSTEM_PROMPT }

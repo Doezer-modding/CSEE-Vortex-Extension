@@ -16,6 +16,12 @@ async function main () {
   const links = assistant.feedbackLinks()
   assert.ok(links.feedback.startsWith('https://github.com/Doezer-modding/CSEE-Vortex-Extension/issues/new?title=Assistant%20feedback') && links.feedback.endsWith('labels=feedback'))
   assert.ok(links.bug.endsWith('labels=bug'))
+  // preview shows the exact body and never the full key
+  const shown = assistant.preview({ provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'sk-or-SECRETSECRET', model: 'm', history: [{ role: 'user', content: 'q' }], context: 'CTX' })
+  assert.strictEqual(shown.host, 'openrouter.ai')
+  assert.ok(shown.text.includes('CTX') && shown.text.includes('"q"'))
+  assert.ok(!JSON.stringify(shown).includes('SECRETSECRET') && shown.headers.authorization.includes('sk-o'))
+  assert.deepStrictEqual(JSON.parse(shown.text), assistant.buildBody({ provider: 'openai', model: 'm', history: [{ role: 'user', content: 'q' }], context: 'CTX' }))
   // presets: every analysis has a prompt and only reads what it declares
   assert.deepStrictEqual(assistant.PRESETS.map(p => p.id), ['crash', 'mods', 'log', 'vortex'])
   for (const preset of assistant.PRESETS) {
@@ -110,7 +116,7 @@ async function main () {
   const Page = require('../lib/assistantPage')
   Module._load = load
   const text = JSON.stringify(Page({ deps: { settings: plain, mods: async () => [], readLog: async () => '' } }))
-  for (const expected of ['Assistant (prototype)', 'API key', 'Base URL', 'OpenAI-compatible', 'Enabled mods and load order', 'End of vortex.log', 'Ask (Ctrl+Enter)', 'One-click analysis', 'Diagnose a crash', 'Review my mod list', 'Explain the game log', 'Check Vortex problems', 'Tell us on GitHub', 'report a bug on GitHub']) {
+  for (const expected of ['Assistant (prototype)', 'API key', 'Base URL', 'OpenAI-compatible', 'Enabled mods and load order', 'End of vortex.log', 'Ask (Ctrl+Enter)', 'One-click analysis', 'Diagnose a crash', 'Review my mod list', 'Explain the game log', 'Check Vortex problems', 'Exactly what is sent, and to whom', 'Review before sending', 'Tell us on GitHub', 'report a bug on GitHub']) {
     assert.ok(text.includes(expected), expected)
   }
 }

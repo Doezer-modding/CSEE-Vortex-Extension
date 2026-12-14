@@ -21,6 +21,8 @@ function Page ({ deps }) {
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState('')
   const [notice, setNotice] = React.useState('')
+  const [review, setReview] = React.useState(true)
+  const [pending, setPending] = React.useState(null)
   const mounted = React.useRef(true)
 
   React.useEffect(() => {
@@ -38,17 +40,29 @@ function Page ({ deps }) {
         : 'Saved. This system offers no encryption: the key is stored as plain text in the Vortex data folder.')
     } catch (err) { setError(err.message) }
   }
-  // `use` overrides the ticked sources for one-click analyses
-  const send = async (message, use, label) => {
+  // `use` overrides the ticked sources for one-click analyses. Builds the exact request,
+  // then either shows it for approval or sends it straight away.
+  const prepare = async (message, use, label) => {
     const text = (message === undefined ? draft : message).trim()
     if (!text || busy) return
     const active = use || sources
     const next = [...history, { role: 'user', content: text, label }]
-    setHistory(next); if (message === undefined) setDraft(''); setBusy(true); setError('')
+    setBusy(true); setError(''); setNotice('')
     try {
       const mods = active.mods ? await deps.mods() : []
       const context = await assistant.buildContext({ sources: active, mods, readLog: deps.readLog })
-      const answer = await assistant.ask({ provider: config.provider, baseUrl: config.baseUrl, apiKey: config.apiKey, model: config.model, history: next, context })
+      const request = { provider: config.provider, baseUrl: config.baseUrl, apiKey: config.apiKey, model: config.model, history: next, context }
+      const shown = assistant.preview(request)
+      if (message === undefined) setDraft('')
+      if (review) { setPending({ request, shown, next }); setBusy(false) } else await transmit(request, next)
+    } catch (err) {
+      if (mounted.current) { setError(err.message); setBusy(false) }
+    }
+  }
+  const transmit = async (request, next) => {
+    setPending(null); setHistory(next); setBusy(true); setError('')
+    try {
+      const answer = await assistant.ask(request)
       if (mounted.current) setHistory([...next, { role: 'assistant', content: answer || '(empty answer)' }])
     } catch (err) {
       if (mounted.current) setError(err.message)
@@ -67,7 +81,18 @@ function Page ({ deps }) {
     h(MainPage.Header, null, h('h3', null, 'Assistant (prototype)')),
     h(MainPage.Body, null,
       h('div', { style: { maxWidth: 900, ...fit } },
-        h('p', null, 'Pick an analysis and the assistant reads what it needs, or ask your own question. Your API key is saved on this PC only. When you click, the mod list and log excerpts that analysis uses (user name removed from paths) are sent over the internet to the AI provider at the base URL in Settings (Anthropic by default) with your key, and nothing else is sent. Nothing is sent before you click.'),
+        h('p', null, 'Pick an analysis and the assistant reads what it needs, or ask your own question. Nothing is sent before you click, and with "Review before sending" on you see the exact request first.'),
+        h('details', { style: { marginBottom: 12 } },
+          h('summary', null, 'Exactly what is sent, and to whom'),
+          h('p', { style: { margin: '8px 0 4px' } }, 'Each click sends one HTTPS request to the AI provider at the base URL in Settings (' + (config.baseUrl || '-') + '). The provider receives:'),
+          h('ul', null,
+            h('li', null, 'Your API key (as the login header) and the model name.'),
+            h('li', null, 'The assistant\'s instructions and the text of your question or analysis.'),
+            h('li', null, 'The previous messages of this chat, including the answers, up to the last 20. "New chat" clears them.'),
+            h('li', null, 'The mod list, if used: names as shown in Vortex, load order, and whether a mod comes from the original Clear Sky page. No versions, no file paths, no mod files.'),
+            h('li', null, 'The last 12 KB of vortex.log and/or of the latest game log, if used. Logs can contain file paths, mod names and your PC\'s settings. Only your Windows user name in paths is replaced; nothing else is removed.'),
+            h('li', null, 'Technical data any web request carries, such as your IP address.')),
+          h('p', { style: { margin: '4px 0' } }, 'Never sent: your saves, game files, other Vortex settings, or anything not listed above. Your API key is stored only on this PC. The provider\'s own policy decides how long it keeps what it receives.')),
         h('details', { open: !config.apiKey, style: { marginBottom: 12 } },
           h('summary', null, 'Settings'),
           h('label', { style: { display: 'block' } }, 'API format',
@@ -84,23 +109,30 @@ function Page ({ deps }) {
           h('button', { className: 'btn btn-default', style: { marginTop: 8 }, onClick: save }, 'Save')),
         h('div', { style: { marginBottom: 12, ...fit } },
           h('strong', { style: { display: 'block', marginBottom: 6 } }, 'One-click analysis'),
-          ...assistant.PRESETS.map(preset => h('button', { key: preset.id, className: 'btn btn-default', style: { marginRight: 8, marginBottom: 8 }, disabled: busy || !config.apiKey && !/^http:/.test(config.baseUrl), title: `Sends: ${preset.hint}`, onClick: () => send(preset.prompt, preset.sources, preset.label) }, preset.label, h('small', { style: { display: 'block', opacity: 0.7 } }, preset.hint)))),
+          ...assistant.PRESETS.map(preset => h('button', { key: preset.id, className: 'btn btn-default', style: { marginRight: 8, marginBottom: 8 }, disabled: busy || !config.apiKey && !/^http:/.test(config.baseUrl), title: `Sends: ${preset.hint}`, onClick: () => prepare(preset.prompt, preset.sources, preset.label) }, preset.label, h('small', { style: { display: 'block', opacity: 0.7 } }, preset.hint)))),
         h('div', { className: 'well well-sm', style: fit },
           h('strong', null, 'Context sent with your own questions'),
           ...SOURCES.map(([key, label]) => h('div', { key },
             h('label', null, h('input', { type: 'checkbox', checked: sources[key], onChange: e => setSources({ ...sources, [key]: e.target.checked }) }), ' ' + label)))),
         ...history.map(bubble),
+        pending ? h('div', { className: 'panel panel-warning', style: { padding: 10, ...fit } },
+          h('strong', null, `This will be sent to ${pending.shown.host}`),
+          h('p', { style: { margin: '4px 0' } }, `POST ${pending.shown.url} with headers ${Object.entries(pending.shown.headers).map(([k, v]) => `${k}: ${v}`).join(', ') || '(none)'}`),
+          h('pre', { style: { maxHeight: 260, overflow: 'auto', whiteSpace: 'pre-wrap' } }, pending.shown.text),
+          h('button', { className: 'btn btn-primary', style: { marginRight: 8 }, onClick: () => transmit(pending.request, pending.next) }, 'Send'),
+          h('button', { className: 'btn btn-default', onClick: () => setPending(null) }, 'Cancel')) : null,
         busy ? h('p', { role: 'status' }, 'Claude is thinking…') : null,
         error ? h('p', { role: 'alert', className: 'text-danger' }, error) : null,
         notice ? h('p', { role: 'status' }, notice) : null,
-        h('textarea', { className: 'form-control', rows: 3, value: draft, placeholder: 'Or ask your own question, e.g. does this weapon pack work with Enhanced Edition?', onChange: e => setDraft(e.target.value), onKeyDown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send() } }),
+        h('textarea', { className: 'form-control', rows: 3, value: draft, placeholder: 'Or ask your own question, e.g. does this weapon pack work with Enhanced Edition?', onChange: e => setDraft(e.target.value), onKeyDown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) prepare() } }),
+        h('label', { style: { display: 'block', marginTop: 8 } }, h('input', { type: 'checkbox', checked: review, onChange: e => setReview(e.target.checked) }), ' Review before sending'),
         h('p', { style: { marginTop: 16, opacity: 0.8 }, className: 'text-muted' },
           'This assistant is an experiment. Is it useful to you? ',
           h('a', { href: '#', onClick: e => { e.preventDefault(); deps.open(links.feedback) } }, 'Tell us on GitHub'),
           ' or ',
           h('a', { href: '#', onClick: e => { e.preventDefault(); deps.open(links.bug) } }, 'report a bug on GitHub'), '.'),
         h('div', { style: { marginTop: 8 } },
-          h('button', { className: 'btn btn-primary', style: { marginRight: 8 }, disabled: busy || !draft.trim(), onClick: () => send() }, 'Ask (Ctrl+Enter)'),
+          h('button', { className: 'btn btn-primary', style: { marginRight: 8 }, disabled: busy || !draft.trim(), onClick: () => prepare() }, 'Ask (Ctrl+Enter)'),
           h('button', { className: 'btn btn-default', disabled: busy || history.length === 0, onClick: () => setHistory([]) }, 'New chat')))))
 }
 
