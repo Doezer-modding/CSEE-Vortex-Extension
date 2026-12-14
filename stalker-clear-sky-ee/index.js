@@ -101,6 +101,7 @@ function createAssistantDeps (api, merger) {
   let safeStorage
   try { safeStorage = require('electron').safeStorage } catch (err) { safeStorage = undefined }
   return {
+    open: url => util.opn(url).catch(err => log('warn', 'Could not open the feedback page', err.message)),
     settings: assistant.settingsStore(require('fs').promises, userData(), safeStorage),
     mods: async () => (await merger.enabledMods() || []).map(mod => ({ name: mod.name, classic: mod.classic })),
     readLog: key => key === 'vortexLog'

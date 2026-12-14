@@ -12,6 +12,22 @@ assert.ok(assistant.tail('a'.repeat(50000)).length < 13000)
 assert.ok(assistant.tail('short') === 'short')
 
 async function main () {
+  // feedback links: GitHub issues with a prefilled title and label
+  const links = assistant.feedbackLinks()
+  assert.ok(links.feedback.startsWith('https://github.com/Doezer-modding/CSEE-Vortex-Extension/issues/new?title=Assistant%20feedback') && links.feedback.endsWith('labels=feedback'))
+  assert.ok(links.bug.endsWith('labels=bug'))
+  // presets: every analysis has a prompt and only reads what it declares
+  assert.deepStrictEqual(assistant.PRESETS.map(p => p.id), ['crash', 'mods', 'log', 'vortex'])
+  for (const preset of assistant.PRESETS) {
+    assert.ok(preset.prompt.length > 50 && preset.label && preset.hint)
+    assert.deepStrictEqual(Object.keys(preset.sources).sort(), ['gameLog', 'mods', 'vortexLog'])
+  }
+  const crash = assistant.PRESETS.find(p => p.id === 'crash')
+  const readByCrash = []
+  await assistant.buildContext({ sources: crash.sources, mods: [], readLog: async key => { readByCrash.push(key) } })
+  assert.deepStrictEqual(readByCrash, ['vortexLog', 'gameLog'])
+  assert.deepStrictEqual(assistant.PRESETS.find(p => p.id === 'mods').sources, { mods: true, vortexLog: false, gameLog: false })
+
   // only ticked sources are read
   const read = []
   const readLog = async key => { read.push(key); return 'crash at C:\\Users\\Vincent\\x' }
@@ -94,7 +110,7 @@ async function main () {
   const Page = require('../lib/assistantPage')
   Module._load = load
   const text = JSON.stringify(Page({ deps: { settings: plain, mods: async () => [], readLog: async () => '' } }))
-  for (const expected of ['Assistant (prototype)', 'API key', 'Base URL', 'OpenAI-compatible', 'Enabled mods and load order', 'End of vortex.log', 'Send (Ctrl+Enter)']) {
+  for (const expected of ['Assistant (prototype)', 'API key', 'Base URL', 'OpenAI-compatible', 'Enabled mods and load order', 'End of vortex.log', 'Ask (Ctrl+Enter)', 'One-click analysis', 'Diagnose a crash', 'Review my mod list', 'Explain the game log', 'Check Vortex problems', 'Tell us on GitHub', 'report a bug on GitHub']) {
     assert.ok(text.includes(expected), expected)
   }
 }

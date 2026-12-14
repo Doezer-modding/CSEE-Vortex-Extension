@@ -13,6 +13,7 @@ const fit = { height: 'auto', flex: '0 0 auto' }
 
 // deps: { settings, mods(), readLog(key) }
 function Page ({ deps }) {
+  const links = assistant.feedbackLinks()
   const [config, setConfig] = React.useState({ provider: 'anthropic', baseUrl: assistant.PROVIDERS.anthropic.baseUrl, apiKey: '', model: assistant.DEFAULT_MODEL })
   const [sources, setSources] = React.useState({ mods: true, vortexLog: false, gameLog: false })
   const [history, setHistory] = React.useState([])
@@ -37,14 +38,16 @@ function Page ({ deps }) {
         : 'Saved. This system offers no encryption: the key is stored as plain text in the Vortex data folder.')
     } catch (err) { setError(err.message) }
   }
-  const send = async () => {
-    const text = draft.trim()
+  // `use` overrides the ticked sources for one-click analyses
+  const send = async (message, use, label) => {
+    const text = (message === undefined ? draft : message).trim()
     if (!text || busy) return
-    const next = [...history, { role: 'user', content: text }]
-    setHistory(next); setDraft(''); setBusy(true); setError('')
+    const active = use || sources
+    const next = [...history, { role: 'user', content: text, label }]
+    setHistory(next); if (message === undefined) setDraft(''); setBusy(true); setError('')
     try {
-      const mods = sources.mods ? await deps.mods() : []
-      const context = await assistant.buildContext({ sources, mods, readLog: deps.readLog })
+      const mods = active.mods ? await deps.mods() : []
+      const context = await assistant.buildContext({ sources: active, mods, readLog: deps.readLog })
       const answer = await assistant.ask({ provider: config.provider, baseUrl: config.baseUrl, apiKey: config.apiKey, model: config.model, history: next, context })
       if (mounted.current) setHistory([...next, { role: 'assistant', content: answer || '(empty answer)' }])
     } catch (err) {
@@ -58,13 +61,13 @@ function Page ({ deps }) {
     key: i,
     className: entry.role === 'user' ? 'well well-sm' : 'panel panel-default',
     style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', padding: 10, margin: '8px 0', ...fit }
-  }, entry.content)
+  }, entry.label || entry.content)
 
   return h(MainPage, null,
     h(MainPage.Header, null, h('h3', null, 'Assistant (prototype)')),
     h(MainPage.Body, null,
       h('div', { style: { maxWidth: 900, ...fit } },
-        h('p', null, 'Ask Claude about your setup. You use your own API key. It stays on this PC and is sent only to the base URL set in Settings (Anthropic by default), together with the context ticked below (your user name is removed from paths).'),
+        h('p', null, 'Pick an analysis and the assistant reads what it needs, or ask your own question. You use your own API key. It stays on this PC and is sent only to the base URL set in Settings (Anthropic by default), together with the logs and mod list used by the analysis (your user name is removed from paths). Nothing is sent until you click.'),
         h('details', { open: !config.apiKey, style: { marginBottom: 12 } },
           h('summary', null, 'Settings'),
           h('label', { style: { display: 'block' } }, 'API format',
@@ -79,17 +82,25 @@ function Page ({ deps }) {
             h('input', { type: 'text', className: 'form-control', list: 'stalker-cs-models', value: config.model, onChange: e => setConfig({ ...config, model: e.target.value }) })),
           h('datalist', { id: 'stalker-cs-models' }, ...(assistant.SUGGESTED_MODELS[config.provider] || []).map(m => h('option', { key: m, value: m }))),
           h('button', { className: 'btn btn-default', style: { marginTop: 8 }, onClick: save }, 'Save')),
+        h('div', { style: { marginBottom: 12, ...fit } },
+          h('strong', { style: { display: 'block', marginBottom: 6 } }, 'One-click analysis'),
+          ...assistant.PRESETS.map(preset => h('button', { key: preset.id, className: 'btn btn-default', style: { marginRight: 8, marginBottom: 8 }, disabled: busy || !config.apiKey && !/^http:/.test(config.baseUrl), title: `Sends: ${preset.hint}`, onClick: () => send(preset.prompt, preset.sources, preset.label) }, preset.label, h('small', { style: { display: 'block', opacity: 0.7 } }, preset.hint)))),
         h('div', { className: 'well well-sm', style: fit },
-          h('strong', null, 'Context sent with each question'),
+          h('strong', null, 'Context sent with your own questions'),
           ...SOURCES.map(([key, label]) => h('div', { key },
             h('label', null, h('input', { type: 'checkbox', checked: sources[key], onChange: e => setSources({ ...sources, [key]: e.target.checked }) }), ' ' + label)))),
         ...history.map(bubble),
         busy ? h('p', { role: 'status' }, 'Claude is thinking…') : null,
         error ? h('p', { role: 'alert', className: 'text-danger' }, error) : null,
         notice ? h('p', { role: 'status' }, notice) : null,
-        h('textarea', { className: 'form-control', rows: 3, value: draft, placeholder: 'e.g. The game crashes on level load since I added this weapon pack. Why?', onChange: e => setDraft(e.target.value), onKeyDown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send() } }),
+        h('textarea', { className: 'form-control', rows: 3, value: draft, placeholder: 'Or ask your own question, e.g. does this weapon pack work with Enhanced Edition?', onChange: e => setDraft(e.target.value), onKeyDown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send() } }),
+        h('p', { style: { marginTop: 16, opacity: 0.8 }, className: 'text-muted' },
+          'This assistant is an experiment. Is it useful to you? ',
+          h('a', { href: '#', onClick: e => { e.preventDefault(); deps.open(links.feedback) } }, 'Tell us on GitHub'),
+          ' or ',
+          h('a', { href: '#', onClick: e => { e.preventDefault(); deps.open(links.bug) } }, 'report a bug on GitHub'), '.'),
         h('div', { style: { marginTop: 8 } },
-          h('button', { className: 'btn btn-primary', style: { marginRight: 8 }, disabled: busy || !draft.trim(), onClick: send }, 'Send (Ctrl+Enter)'),
+          h('button', { className: 'btn btn-primary', style: { marginRight: 8 }, disabled: busy || !draft.trim(), onClick: () => send() }, 'Ask (Ctrl+Enter)'),
           h('button', { className: 'btn btn-default', disabled: busy || history.length === 0, onClick: () => setHistory([]) }, 'New chat')))))
 }
 

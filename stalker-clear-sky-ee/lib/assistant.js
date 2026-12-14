@@ -20,6 +20,50 @@ const SYSTEM_PROMPT = [
   'Be concise, answer in the language the user writes in, and give concrete steps. Never ask for the API key.'
 ].join(' ')
 
+// One-click analyses: the extension writes the prompt and picks the context, so the
+// user never has to. `sources` decides what is read and sent for that analysis.
+const PRESETS = [
+  {
+    id: 'crash',
+    label: 'Diagnose a crash',
+    hint: 'Mods + both logs',
+    sources: { mods: true, vortexLog: true, gameLog: true },
+    prompt: 'My game crashes or will not start. From the logs and my mod list, find the most likely causes, ranked from most to least likely. For each one give the evidence (quote the log line or name the mod) and one concrete step to confirm or fix it. If the logs show no crash, say so.'
+  },
+  {
+    id: 'mods',
+    label: 'Review my mod list',
+    hint: 'Mods only',
+    sources: { mods: true, vortexLog: false, gameLog: false },
+    prompt: 'Review my enabled mods and load order for Enhanced Edition. Point out mods made for the original Clear Sky that may not work, mods that usually conflict (same files or .ltx settings), and anything in the load order that looks wrong. Be specific and short; say nothing about mods that look fine.'
+  },
+  {
+    id: 'log',
+    label: 'Explain the game log',
+    hint: 'Game log only',
+    sources: { mods: false, vortexLog: false, gameLog: true },
+    prompt: 'Explain what happened in this game log in plain language: did the game start and load correctly, and what are the real errors (ignore harmless warnings)? Quote the important lines.'
+  },
+  {
+    id: 'vortex',
+    label: 'Check Vortex problems',
+    hint: 'Vortex log only',
+    sources: { mods: false, vortexLog: true, gameLog: false },
+    prompt: 'Look at this Vortex log for problems that affect modding this game: failed installs, deployment errors, permission or path issues. Explain each in plain language with a fix.'
+  }
+]
+
+// Feedback goes to GitHub issues (Discussions are off on the repository). The title is
+// prefilled so feedback on the Assistant is easy to tell from other reports.
+const ISSUES = 'https://github.com/Doezer-modding/CSEE-Vortex-Extension/issues/new'
+function feedbackLinks () {
+  const link = (title, labels) => `${ISSUES}?title=${encodeURIComponent(title)}&labels=${labels}`
+  return {
+    feedback: link('Assistant feedback: ', 'feedback'),
+    bug: link('Assistant bug: ', 'bug')
+  }
+}
+
 // Hide the Windows/Unix user name in paths before anything is sent.
 function redact (text, home = os.homedir()) {
   let out = String(text)
@@ -168,4 +212,4 @@ function settingsStore (fs, directory, safeStorage) {
   }
 }
 
-module.exports = { SUGGESTED_MODELS, ask, buildBody, endpoint, PROVIDERS, buildContext, buildRequest, settingsStore, redact, tail, DEFAULT_MODEL, SYSTEM_PROMPT }
+module.exports = { feedbackLinks, PRESETS, SUGGESTED_MODELS, ask, buildBody, endpoint, PROVIDERS, buildContext, buildRequest, settingsStore, redact, tail, DEFAULT_MODEL, SYSTEM_PROMPT }

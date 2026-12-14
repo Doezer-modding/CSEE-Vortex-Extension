@@ -55,4 +55,8 @@ and does not look at textures, sounds or other media.
 
 ## Assistant (prototype)
 
-The **Assistant** page lets you ask Claude about crashes and conflicts. You need your own Anthropic API key (console.anthropic.com); the extension never ships one. Open Settings on the page, paste the key and save it. Before each question, tick what may be sent: the enabled mod list, the end of `vortex.log`, the end of the latest game log. Nothing is sent until you press Send, and requests go only to the base URL in Settings. By default that is Anthropic (`https://api.anthropic.com`, model `claude-haiku-5-5`). Choose **OpenAI-compatible** to use OpenRouter (`https://openrouter.ai/api/v1`), Ollama, LM Studio or any similar server: set its base URL, key and model name. The URL must be https, except for `localhost`, where no key is needed.
+The **Assistant** page analyses crashes and conflicts with an AI model, without you writing prompts. Click **Diagnose a crash**, **Review my mod list**, **Explain the game log** or **Check Vortex problems**: the extension writes the prompt and sends only what that analysis needs (each button says what it sends). You can also type your own question and tick the context to send.
+
+You need your own API key; the extension never ships one. Open Settings on the page, paste the key and save it. Nothing is sent until you click, and requests go only to the base URL in Settings. By default that is Anthropic (`https://api.anthropic.com`, model `claude-haiku-5-5`). Choose **OpenAI-compatible** to use OpenRouter (`https://openrouter.ai/api/v1`), Ollama, LM Studio or any similar server: set its base URL, key and model name. The URL must be https, except for `localhost`, where no key is needed. User names are removed from file paths before sending.
+
+The page links to GitHub issues for feedback and bug reports on this feature.
