@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Prototype: **Assistant** page to ask Claude about your setup. Bring your own API key (Anthropic, or any OpenAI-compatible service such as OpenRouter or a local Ollama through a configurable base URL) (stored encrypted with the OS keychain when available); one-click analyses (crash, mod list, game log, Vortex log) write the prompt for you and send only what they need, and you can still ask your own question with the context you tick; a Refresh button lists the models available from the configured base URL; feedback links go to GitHub issues. What is sent (enabled mods, end of vortex.log, end of the game log), with your user name removed from paths. Not in the published ZIP until released.
+
 ## 1.0.0
 
 - First numbered release. Same content as 0.4.0.
