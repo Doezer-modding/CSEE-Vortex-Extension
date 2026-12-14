@@ -25,7 +25,7 @@ async function main () {
   // request shape: current model, history window, context in the system prompt
   const history = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: String(i), extra: 1 }))
   const request = assistant.buildRequest({ history, context: 'CTX' })
-  assert.strictEqual(request.model, 'claude-sonnet-5-5')
+  assert.strictEqual(request.model, 'claude-haiku-5-5')
   assert.strictEqual(request.messages.length, 20)
   assert.deepStrictEqual(Object.keys(request.messages[0]), ['role', 'content'])
   assert.ok(request.system.includes('CTX'))
@@ -54,7 +54,7 @@ async function main () {
   assert.strictEqual(seen.url.href, 'https://openrouter.ai/api/v1/chat/completions')
   assert.strictEqual(seen.headers.authorization, 'Bearer or')
   assert.deepStrictEqual(seen.body.messages.map(m => m.role), ['system', 'user'])
-  assert.strictEqual(seen.body.model, 'anthropic/claude-sonnet-5-5')
+  assert.strictEqual(seen.body.model, 'anthropic/claude-haiku-5-5')
   assert.ok(!('system' in seen.body))
 
   // base URL safety: https only, except a local server, which needs no key

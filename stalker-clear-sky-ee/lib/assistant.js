@@ -5,7 +5,7 @@ const os = require('os')
 const path = require('path')
 const https = require('https')
 
-const DEFAULT_MODEL = 'claude-sonnet-5-5'
+const DEFAULT_MODEL = 'claude-haiku-5-5'
 const API_VERSION = '2023-06-01'
 const MAX_LOG_BYTES = 12 * 1024
 const MAX_MODS = 300
@@ -69,7 +69,7 @@ function buildRequest ({ model = DEFAULT_MODEL, history, context }) {
 // https://openrouter.ai/api/v1 ; the endpoint path is appended here.
 const PROVIDERS = {
   anthropic: { baseUrl: 'https://api.anthropic.com', path: '/v1/messages', model: DEFAULT_MODEL },
-  openai: { baseUrl: 'https://openrouter.ai/api/v1', path: '/chat/completions', model: 'anthropic/claude-sonnet-5-5' }
+  openai: { baseUrl: 'https://openrouter.ai/api/v1', path: '/chat/completions', model: 'anthropic/claude-haiku-5-5' }
 }
 
 function endpoint (provider, baseUrl) {
