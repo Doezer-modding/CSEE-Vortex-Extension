@@ -67,7 +67,7 @@ function Page ({ deps }) {
     h(MainPage.Header, null, h('h3', null, 'Assistant (prototype)')),
     h(MainPage.Body, null,
       h('div', { style: { maxWidth: 900, ...fit } },
-        h('p', null, 'Pick an analysis and the assistant reads what it needs, or ask your own question. You use your own API key. It stays on this PC and is sent only to the base URL set in Settings (Anthropic by default), together with the logs and mod list used by the analysis (your user name is removed from paths). Nothing is sent until you click.'),
+        h('p', null, 'Pick an analysis and the assistant reads what it needs, or ask your own question. Your API key is saved on this PC only. When you click, the mod list and log excerpts that analysis uses (user name removed from paths) are sent over the internet to the AI provider at the base URL in Settings (Anthropic by default) with your key, and nothing else is sent. Nothing is sent before you click.'),
         h('details', { open: !config.apiKey, style: { marginBottom: 12 } },
           h('summary', null, 'Settings'),
           h('label', { style: { display: 'block' } }, 'API format',
