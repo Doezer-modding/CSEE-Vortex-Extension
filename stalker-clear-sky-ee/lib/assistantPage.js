@@ -23,6 +23,8 @@ function Page ({ deps }) {
   const [notice, setNotice] = React.useState('')
   const [review, setReview] = React.useState(true)
   const [pending, setPending] = React.useState(null)
+  const [models, setModels] = React.useState(null)
+  const [loadingModels, setLoadingModels] = React.useState(false)
   const mounted = React.useRef(true)
 
   React.useEffect(() => {
@@ -39,6 +41,17 @@ function Page ({ deps }) {
         ? 'Saved. The key is encrypted with your system keychain.'
         : 'Saved. This system offers no encryption: the key is stored as plain text in the Vortex data folder.')
     } catch (err) { setError(err.message) }
+  }
+  const refreshModels = async () => {
+    setLoadingModels(true); setError(''); setNotice('')
+    try {
+      const list = await assistant.listModels({ provider: config.provider, baseUrl: config.baseUrl, apiKey: config.apiKey })
+      if (mounted.current) { setModels(list); setNotice(`${list.length} models available from ${config.baseUrl}.`) }
+    } catch (err) {
+      if (mounted.current) setError(err.message)
+    } finally {
+      if (mounted.current) setLoadingModels(false)
+    }
   }
   // `use` overrides the ticked sources for one-click analyses. Builds the exact request,
   // then either shows it for approval or sends it straight away.
@@ -91,6 +104,7 @@ function Page ({ deps }) {
             h('li', null, 'The previous messages of this chat, including the answers, up to the last 20. "New chat" clears them.'),
             h('li', null, 'The mod list, if used: names as shown in Vortex, load order, and whether a mod comes from the original Clear Sky page. No versions, no file paths, no mod files.'),
             h('li', null, 'The last 12 KB of vortex.log and/or of the latest game log, if used. Logs can contain file paths, mod names and your PC\'s settings. Only your Windows user name in paths is replaced; nothing else is removed.'),
+            h('li', null, 'Separately, "Refresh models" sends only your API key to the same base URL to ask which models exist. No mod list, no logs, no chat.'),
             h('li', null, 'Technical data any web request carries, such as your IP address.')),
           h('p', { style: { margin: '4px 0' } }, 'Never sent: your saves, game files, other Vortex settings, or anything not listed above. Your API key is stored only on this PC. The provider\'s own policy decides how long it keeps what it receives.')),
         h('details', { open: !config.apiKey, style: { marginBottom: 12 } },
@@ -105,7 +119,8 @@ function Page ({ deps }) {
             h('input', { type: 'password', className: 'form-control', autoComplete: 'off', value: config.apiKey, onChange: e => setConfig({ ...config, apiKey: e.target.value }) })),
           h('label', { style: { display: 'block' } }, 'Model',
             h('input', { type: 'text', className: 'form-control', list: 'stalker-cs-models', value: config.model, onChange: e => setConfig({ ...config, model: e.target.value }) })),
-          h('datalist', { id: 'stalker-cs-models' }, ...(assistant.SUGGESTED_MODELS[config.provider] || []).map(m => h('option', { key: m, value: m }))),
+          h('button', { className: 'btn btn-default', style: { marginTop: 4 }, disabled: loadingModels, onClick: refreshModels }, loadingModels ? 'Loading…' : 'Refresh models from this URL'),
+          h('datalist', { id: 'stalker-cs-models' }, ...(models || assistant.SUGGESTED_MODELS[config.provider] || []).map(m => h('option', { key: m, value: m }))),
           h('button', { className: 'btn btn-default', style: { marginTop: 8 }, onClick: save }, 'Save')),
         h('div', { style: { marginBottom: 12, ...fit } },
           h('strong', { style: { display: 'block', marginBottom: 6 } }, 'One-click analysis'),

@@ -22,6 +22,23 @@ async function main () {
   assert.ok(shown.text.includes('CTX') && shown.text.includes('"q"'))
   assert.ok(!JSON.stringify(shown).includes('SECRETSECRET') && shown.headers.authorization.includes('sk-o'))
   assert.deepStrictEqual(JSON.parse(shown.text), assistant.buildBody({ provider: 'openai', model: 'm', history: [{ role: 'user', content: 'q' }], context: 'CTX' }))
+  // model list: right URL per format, key only where it exists, sorted and de-duplicated
+  let listed
+  const fetchWith = body => async (url, headers) => { listed = { url: url.href, headers }; return { status: 200, body: JSON.stringify(body) } }
+  assert.deepStrictEqual(await assistant.listModels({ apiKey: 'k', fetch: fetchWith({ data: [{ id: 'claude-b' }, { id: 'claude-a' }, { id: 'claude-a' }] }) }), ['claude-a', 'claude-b'])
+  assert.strictEqual(listed.url, 'https://api.anthropic.com/v1/models?limit=1000')
+  assert.strictEqual(listed.headers['x-api-key'], 'k')
+  assert.deepStrictEqual(await assistant.listModels({ provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', fetch: fetchWith({ data: [{ id: 'z/m' }, { id: 'a/m' }] }) }), ['a/m', 'z/m'])
+  assert.strictEqual(listed.url, 'https://openrouter.ai/api/v1/models')
+  assert.deepStrictEqual(listed.headers, {})
+  await assistant.listModels({ provider: 'openai', baseUrl: 'http://localhost:11434/v1', apiKey: 'x', fetch: fetchWith({ data: [{ id: 'llama3' }] }) })
+  assert.strictEqual(listed.url, 'http://localhost:11434/v1/models')
+  assert.strictEqual(listed.headers.authorization, 'Bearer x')
+  const refusing = (status, body) => assistant.listModels({ apiKey: 'k', fetch: async () => ({ status, body }) })
+  await assert.rejects(refusing(401, '{"error":{"message":"no"}}'), /needs a valid API key/)
+  await assert.rejects(refusing(500, '{"error":"boom"}'), /HTTP 500.*boom/)
+  await assert.rejects(refusing(200, 'html'), /did not return a model list/)
+  await assert.rejects(refusing(200, '{"data":[]}'), /empty/)
   // presets: every analysis has a prompt and only reads what it declares
   assert.deepStrictEqual(assistant.PRESETS.map(p => p.id), ['crash', 'mods', 'log', 'vortex'])
   for (const preset of assistant.PRESETS) {
@@ -116,7 +133,7 @@ async function main () {
   const Page = require('../lib/assistantPage')
   Module._load = load
   const text = JSON.stringify(Page({ deps: { settings: plain, mods: async () => [], readLog: async () => '' } }))
-  for (const expected of ['Assistant (prototype)', 'API key', 'Base URL', 'OpenAI-compatible', 'Enabled mods and load order', 'End of vortex.log', 'Ask (Ctrl+Enter)', 'One-click analysis', 'Diagnose a crash', 'Review my mod list', 'Explain the game log', 'Check Vortex problems', 'Exactly what is sent, and to whom', 'Review before sending', 'Tell us on GitHub', 'report a bug on GitHub']) {
+  for (const expected of ['Assistant (prototype)', 'API key', 'Base URL', 'OpenAI-compatible', 'Enabled mods and load order', 'End of vortex.log', 'Ask (Ctrl+Enter)', 'One-click analysis', 'Diagnose a crash', 'Review my mod list', 'Explain the game log', 'Check Vortex problems', 'Exactly what is sent, and to whom', 'Review before sending', 'Refresh models from this URL', 'Tell us on GitHub', 'report a bug on GitHub']) {
     assert.ok(text.includes(expected), expected)
   }
 }

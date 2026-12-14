@@ -142,13 +142,13 @@ function buildBody ({ provider = 'anthropic', model, history, context }) {
 }
 
 // Node http(s) rather than fetch: no CORS, and it always exists in Vortex's Electron.
-function post (url, headers, body) {
+function call (method, url, headers, body) {
   return new Promise((resolve, reject) => {
-    const payload = JSON.stringify(body)
+    const payload = body === undefined ? '' : JSON.stringify(body)
     const client = url.protocol === 'http:' ? require('http') : https
     const request = client.request(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload), ...headers },
+      method,
+      headers: body === undefined ? headers : { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload), ...headers },
       timeout: 60000
     }, response => {
       const chunks = []
@@ -157,9 +157,11 @@ function post (url, headers, body) {
     })
     request.on('timeout', () => request.destroy(new Error('The request to the API timed out.')))
     request.on('error', reject)
-    request.end(payload)
+    request.end(body === undefined ? undefined : payload)
   })
 }
+const post = (url, headers, body) => call('POST', url, headers, body)
+const get = (url, headers) => call('GET', url, headers)
 
 function parseAnswer (provider, data) {
   if (provider === 'anthropic') {
@@ -178,6 +180,31 @@ function preview ({ provider = 'anthropic', baseUrl, apiKey, model, history, con
     : (apiKey ? { authorization: `Bearer ${mask}` } : {})
   const body = buildBody({ provider, model, history, context })
   return { url: url.href, host: url.host, headers, body, text: JSON.stringify(body, null, 2) }
+}
+
+// Asks the provider which models the key can use: GET <base>/v1/models (Anthropic) or
+// <base>/models (OpenAI-compatible). Sends only the key, never any context. OpenRouter
+// and local servers answer without a key; the others need one.
+async function listModels ({ provider = 'anthropic', baseUrl, apiKey, fetch = get }) {
+  const url = endpoint(provider, baseUrl)
+  url.pathname = url.pathname.replace(/\/(v1\/messages|chat\/completions)$/, provider === 'anthropic' ? '/v1/models' : '/models')
+  url.search = provider === 'anthropic' ? '?limit=1000' : ''
+  const headers = provider === 'anthropic'
+    ? { 'x-api-key': apiKey || '', 'anthropic-version': API_VERSION }
+    : (apiKey ? { authorization: `Bearer ${apiKey}` } : {})
+  const { status, body } = await fetch(url, headers)
+  let data
+  try { data = JSON.parse(body) } catch (err) { throw new Error(`${url.host} did not return a model list (HTTP ${status}).`) }
+  if (status >= 400) {
+    const detail = data?.error?.message || (typeof data?.error === 'string' ? data.error : 'unknown error')
+    throw new Error(status === 401 || status === 403
+      ? `${url.host} refused the request (HTTP ${status}). This provider needs a valid API key to list models.`
+      : `Could not list models from ${url.host} (HTTP ${status}): ${detail}`)
+  }
+  const ids = (Array.isArray(data.data) ? data.data : Array.isArray(data.models) ? data.models : [])
+    .map(entry => typeof entry === 'string' ? entry : entry.id || entry.name).filter(Boolean)
+  if (!ids.length) throw new Error(`${url.host} returned an empty model list.`)
+  return [...new Set(ids)].sort((a, b) => a.localeCompare(b))
 }
 
 async function ask ({ provider = 'anthropic', baseUrl, apiKey, model, history, context, send = post }) {
@@ -223,4 +250,4 @@ function settingsStore (fs, directory, safeStorage) {
   }
 }
 
-module.exports = { preview, feedbackLinks, PRESETS, SUGGESTED_MODELS, ask, buildBody, endpoint, PROVIDERS, buildContext, buildRequest, settingsStore, redact, tail, DEFAULT_MODEL, SYSTEM_PROMPT }
+module.exports = { listModels, preview, feedbackLinks, PRESETS, SUGGESTED_MODELS, ask, buildBody, endpoint, PROVIDERS, buildContext, buildRequest, settingsStore, redact, tail, DEFAULT_MODEL, SYSTEM_PROMPT }
