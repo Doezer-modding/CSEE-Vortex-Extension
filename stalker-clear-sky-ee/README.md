@@ -52,3 +52,7 @@ the same value differently, mod order decides unless you pick a value. Scripts a
 The assessment lists what each mod adds, removes and edits: settings, functions, menu items and text
 entries, compared with your game files. It does not run the game or judge changes inside existing code,
 and does not look at textures, sounds or other media.
+
+## Assistant (prototype)
+
+The **Assistant** page lets you ask Claude about crashes and conflicts. You need your own Anthropic API key (console.anthropic.com); the extension never ships one. Open Settings on the page, paste the key and save it. Before each question, tick what may be sent: the enabled mod list, the end of `vortex.log`, the end of the latest game log. Nothing is sent until you press Send, and requests go only to `api.anthropic.com`. The default model is `claude-sonnet-5-5` and can be changed in Settings.

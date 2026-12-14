@@ -1,0 +1,77 @@
+const assert = require('assert')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const Module = require('module')
+const assistant = require('../lib/assistant')
+
+// paths are stripped of the user name; logs are cut to their end
+assert.strictEqual(assistant.redact('C:\\Users\\Vincent\\Saved Games\\x.log', 'C:\\Users\\Vincent'), '~\\Saved Games\\x.log')
+assert.ok(!assistant.redact('D:\\Users\\Bob\\a', 'C:\\Users\\Vincent').includes('Bob'))
+assert.ok(assistant.tail('a'.repeat(50000)).length < 13000)
+assert.ok(assistant.tail('short') === 'short')
+
+async function main () {
+  // only ticked sources are read
+  const read = []
+  const readLog = async key => { read.push(key); return 'crash at C:\\Users\\Vincent\\x' }
+  const mods = [{ name: 'Weapons', classic: true }, { name: 'Sounds', classic: false }]
+  const context = await assistant.buildContext({ sources: { mods: true, vortexLog: true, gameLog: false }, mods, readLog })
+  assert.deepStrictEqual(read, ['vortexLog'])
+  assert.ok(context.includes('1. Weapons [made for original Clear Sky]') && context.includes('2. Sounds'))
+  assert.ok(!context.includes('Vincent'))
+  assert.strictEqual(await assistant.buildContext({ sources: {}, mods, readLog }), '')
+
+  // request shape: current model, history window, context in the system prompt
+  const history = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: String(i), extra: 1 }))
+  const request = assistant.buildRequest({ history, context: 'CTX' })
+  assert.strictEqual(request.model, 'claude-sonnet-5-5')
+  assert.strictEqual(request.messages.length, 20)
+  assert.deepStrictEqual(Object.keys(request.messages[0]), ['role', 'content'])
+  assert.ok(request.system.includes('CTX'))
+
+  // API call: key goes to the poster only, errors are readable
+  let seen
+  const reply = await assistant.ask({ apiKey: 'k', history: [{ role: 'user', content: 'hi' }], context: '', post: async (body, key) => {
+    seen = { body, key }
+    return { status: 200, body: JSON.stringify({ content: [{ type: 'text', text: 'one' }, { type: 'text', text: 'two' }] }) }
+  } })
+  assert.strictEqual(reply, 'one\ntwo')
+  assert.strictEqual(seen.key, 'k')
+  assert.ok(!JSON.stringify(seen.body).includes('"k"'))
+  const failing = status => assistant.ask({ apiKey: 'k', history: [], post: async () => ({ status, body: '{"error":{"message":"bad"}}' }) })
+  await assert.rejects(failing(401), /rejected/)
+  await assert.rejects(failing(529), /HTTP 529.*bad/)
+  await assert.rejects(assistant.ask({ history: [] }), /API key/)
+
+  // settings: plain without OS encryption, encrypted when offered
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-assistant-'))
+  const plain = assistant.settingsStore(fs.promises, dir)
+  assert.deepStrictEqual(await plain.load(), { apiKey: '', model: assistant.DEFAULT_MODEL })
+  await plain.save({ apiKey: 'sk-test', model: 'm' })
+  assert.deepStrictEqual(await plain.load(), { apiKey: 'sk-test', model: 'm' })
+  const safe = { isEncryptionAvailable: () => true, encryptString: s => Buffer.from(s.split('').reverse().join('')), decryptString: b => b.toString().split('').reverse().join('') }
+  const secure = assistant.settingsStore(fs.promises, dir, safe)
+  await secure.save({ apiKey: 'sk-test', model: 'm' })
+  assert.ok(!fs.readFileSync(path.join(dir, 'stalker-cs-assistant.json'), 'utf8').includes('sk-test'))
+  assert.strictEqual((await secure.load()).apiKey, 'sk-test')
+
+  // the page renders and sends with a stand-in for React
+  const states = []
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useState: initial => { const i = states.length; states.push(initial); return [initial, v => { states[i] = v }] },
+    useEffect: () => {},
+    useRef: initial => ({ current: initial })
+  }
+  const mock = { MainPage: Object.assign('page', { Header: 'header', Body: 'body' }) }
+  const load = Module._load
+  Module._load = (name, ...rest) => name === 'react' ? React : name === 'vortex-api' ? mock : load(name, ...rest)
+  const Page = require('../lib/assistantPage')
+  Module._load = load
+  const text = JSON.stringify(Page({ deps: { settings: plain, mods: async () => [], readLog: async () => '' } }))
+  for (const expected of ['Assistant (prototype)', 'API key', 'api.anthropic.com', 'Enabled mods and load order', 'End of vortex.log', 'Send (Ctrl+Enter)']) {
+    assert.ok(text.includes(expected), expected)
+  }
+}
+main().then(() => console.log('ok'), err => { console.error(err); process.exit(1) })

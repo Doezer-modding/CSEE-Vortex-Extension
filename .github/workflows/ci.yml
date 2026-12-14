@@ -33,6 +33,9 @@ jobs:
       - name: Conflict tests
         run: node tests/test_conflicts.js
 
+      - name: Assistant tests
+        run: node tests/test_assistant.js
+
       - name: Package tests
         run: python -m unittest discover -s tests -q
 

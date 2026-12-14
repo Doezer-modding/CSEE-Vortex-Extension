@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Prototype: **Assistant** page to ask Claude about your setup. Bring your own Anthropic API key (stored encrypted with the OS keychain when available); you tick what is sent (enabled mods, end of vortex.log, end of the game log), with your user name removed from paths. Not in the published ZIP until released.
+
 ## 1.0.0
 
 - First numbered release. Same content as 0.4.0.

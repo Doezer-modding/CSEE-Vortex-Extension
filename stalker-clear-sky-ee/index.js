@@ -4,9 +4,11 @@ const { copyFile, readFile, writeFile } = require('fs').promises
 const { fs, log, selectors, util } = require('vortex-api')
 const merging = require('./lib/merge')
 const manual = require('./lib/manual')
+const assistant = require('./lib/assistant')
 
 const PAGE_ID = 'stalker-cs-conflicts'
 const FILES_PAGE_ID = 'stalker-cs-unmanaged'
+const ASSISTANT_PAGE_ID = 'stalker-cs-assistant'
 
 const GAME_ID = 'stalkerclearskyenhancededition'
 const STEAMAPP_ID = '2427420'
@@ -76,6 +78,13 @@ function main (context) {
     visible: () => selectors.activeGameId(context.api.getState()) === GAME_ID,
     props: () => ({ api: context.api, gameId: GAME_ID })
   })
+  const assistantDeps = createAssistantDeps(context.api, merger)
+  context.registerMainPage('chat', 'Assistant', props => require('./lib/assistantPage')(props), {
+    id: ASSISTANT_PAGE_ID,
+    group: 'per-game',
+    visible: () => selectors.activeGameId(context.api.getState()) === GAME_ID,
+    props: () => ({ deps: assistantDeps })
+  })
   context.once(() => {
     context.api.onAsync('will-deploy', profileId => merger.prepare(profileId)
       .catch(err => context.api.showErrorNotification('Clear Sky: files will not be merged', err)))
@@ -84,6 +93,37 @@ function main (context) {
         .catch(err => log('warn', 'Clear Sky deployment check failed', err.message)))
   })
   return true
+}
+
+// What the Assistant page may read. Each source is only read when the user ticks it.
+function createAssistantDeps (api, merger) {
+  const userData = () => util.getVortexPath('userData')
+  let safeStorage
+  try { safeStorage = require('electron').safeStorage } catch (err) { safeStorage = undefined }
+  return {
+    settings: assistant.settingsStore(require('fs').promises, userData(), safeStorage),
+    mods: async () => (await merger.enabledMods() || []).map(mod => ({ name: mod.name, classic: mod.classic })),
+    readLog: key => key === 'vortexLog'
+      ? readFile(path.join(userData(), 'vortex.log'), 'utf8').catch(() => undefined)
+      : latestGameLog(path.join(util.getVortexPath('home'), 'Saved Games', SAVES_DIR))
+  }
+}
+
+// Newest *.log under the game's Saved Games folder (xrEngine writes one per store)
+async function latestGameLog (root, depth = 3) {
+  const { readdir, stat } = require('fs').promises
+  let best
+  async function scan (dir, left) {
+    for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      const file = path.join(dir, entry.name)
+      if (entry.isDirectory()) { if (left > 0) await scan(file, left - 1) } else if (/\.log$/i.test(entry.name)) {
+        const { mtimeMs } = await stat(file).catch(() => ({ mtimeMs: 0 }))
+        if (!best || mtimeMs > best.mtimeMs) best = { file, mtimeMs }
+      }
+    }
+  }
+  await scan(root, depth)
+  return best ? readFile(best.file, 'utf8').catch(() => undefined) : undefined
 }
 
 // Column in the mod list marking mods downloaded from the original game's page

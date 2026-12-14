@@ -1,0 +1,89 @@
+// "Assistant" page: chat with Claude, with the context the user ticks
+const React = require('react')
+const { MainPage } = require('vortex-api')
+const assistant = require('./assistant')
+
+const h = React.createElement
+const SOURCES = [
+  ['mods', 'Enabled mods and load order'],
+  ['vortexLog', 'End of vortex.log'],
+  ['gameLog', 'End of the latest game log (Saved Games)']
+]
+const fit = { height: 'auto', flex: '0 0 auto' }
+
+// deps: { settings, mods(), readLog(key) }
+function Page ({ deps }) {
+  const [config, setConfig] = React.useState({ apiKey: '', model: assistant.DEFAULT_MODEL })
+  const [sources, setSources] = React.useState({ mods: true, vortexLog: false, gameLog: false })
+  const [history, setHistory] = React.useState([])
+  const [draft, setDraft] = React.useState('')
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState('')
+  const [notice, setNotice] = React.useState('')
+  const mounted = React.useRef(true)
+
+  React.useEffect(() => {
+    mounted.current = true
+    deps.settings.load().then(loaded => { if (mounted.current) setConfig(loaded) },
+      err => setError(err.message))
+    return () => { mounted.current = false }
+  }, [])
+
+  const save = async () => {
+    try {
+      await deps.settings.save(config)
+      setNotice(deps.settings.encrypted
+        ? 'Saved. The key is encrypted with your system keychain.'
+        : 'Saved. This system offers no encryption: the key is stored as plain text in the Vortex data folder.')
+    } catch (err) { setError(err.message) }
+  }
+  const send = async () => {
+    const text = draft.trim()
+    if (!text || busy) return
+    const next = [...history, { role: 'user', content: text }]
+    setHistory(next); setDraft(''); setBusy(true); setError('')
+    try {
+      const mods = sources.mods ? await deps.mods() : []
+      const context = await assistant.buildContext({ sources, mods, readLog: deps.readLog })
+      const answer = await assistant.ask({ apiKey: config.apiKey, model: config.model, history: next, context })
+      if (mounted.current) setHistory([...next, { role: 'assistant', content: answer || '(empty answer)' }])
+    } catch (err) {
+      if (mounted.current) setError(err.message)
+    } finally {
+      if (mounted.current) setBusy(false)
+    }
+  }
+
+  const bubble = (entry, i) => h('div', {
+    key: i,
+    className: entry.role === 'user' ? 'well well-sm' : 'panel panel-default',
+    style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', padding: 10, margin: '8px 0', ...fit }
+  }, entry.content)
+
+  return h(MainPage, null,
+    h(MainPage.Header, null, h('h3', null, 'Assistant (prototype)')),
+    h(MainPage.Body, null,
+      h('div', { style: { maxWidth: 900, ...fit } },
+        h('p', null, 'Ask Claude about your setup. You use your own Anthropic API key. It stays on this PC and is sent only to api.anthropic.com, together with the context ticked below (your user name is removed from paths).'),
+        h('details', { open: !config.apiKey, style: { marginBottom: 12 } },
+          h('summary', null, 'Settings'),
+          h('label', { style: { display: 'block' } }, 'API key',
+            h('input', { type: 'password', className: 'form-control', autoComplete: 'off', value: config.apiKey, onChange: e => setConfig({ ...config, apiKey: e.target.value }) })),
+          h('label', { style: { display: 'block' } }, 'Model',
+            h('input', { type: 'text', className: 'form-control', value: config.model, onChange: e => setConfig({ ...config, model: e.target.value }) })),
+          h('button', { className: 'btn btn-default', style: { marginTop: 8 }, onClick: save }, 'Save')),
+        h('div', { className: 'well well-sm', style: fit },
+          h('strong', null, 'Context sent with each question'),
+          ...SOURCES.map(([key, label]) => h('div', { key },
+            h('label', null, h('input', { type: 'checkbox', checked: sources[key], onChange: e => setSources({ ...sources, [key]: e.target.checked }) }), ' ' + label)))),
+        ...history.map(bubble),
+        busy ? h('p', { role: 'status' }, 'Claude is thinking…') : null,
+        error ? h('p', { role: 'alert', className: 'text-danger' }, error) : null,
+        notice ? h('p', { role: 'status' }, notice) : null,
+        h('textarea', { className: 'form-control', rows: 3, value: draft, placeholder: 'e.g. The game crashes on level load since I added this weapon pack. Why?', onChange: e => setDraft(e.target.value), onKeyDown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send() } }),
+        h('div', { style: { marginTop: 8 } },
+          h('button', { className: 'btn btn-primary', style: { marginRight: 8 }, disabled: busy || !draft.trim(), onClick: send }, 'Send (Ctrl+Enter)'),
+          h('button', { className: 'btn btn-default', disabled: busy || history.length === 0, onClick: () => setHistory([]) }, 'New chat')))))
+}
+
+module.exports = Page

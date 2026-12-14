@@ -6,7 +6,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PAYLOAD = ('info.json', 'index.js', 'lib/conflicts.js', 'lib/ltx.js', 'lib/manual.js', 'lib/merge.js', 'lib/page.js', 'lib/xrdb.js', 'gameart.jpg', 'README.md', 'CHANGELOG.md', 'LICENSE')
+PAYLOAD = ('info.json', 'index.js', 'lib/assistant.js', 'lib/assistantPage.js', 'lib/conflicts.js', 'lib/ltx.js', 'lib/manual.js', 'lib/merge.js', 'lib/page.js', 'lib/xrdb.js', 'gameart.jpg', 'README.md', 'CHANGELOG.md', 'LICENSE')
 
 
 def source(name):
