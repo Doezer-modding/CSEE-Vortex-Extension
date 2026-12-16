@@ -9,7 +9,7 @@ LONG DESCRIPTION (BBCode)
 
 This extension lets Vortex detect the game and manage its mods.
 
-[b]Status: preview, GOG only.[/b] Installing, deploying, the texture swap and purging have been run in Vortex with two face retextures and one outfit mod. Nothing has been checked in game yet. Please report what you see.
+[b]Status: preview, GOG only.[/b] With 1.0.x, installing, deploying, the texture swap and purging have been run in Vortex with two face retextures and one outfit mod. Nothing has been checked in game yet. Please report what you see.
 
 [size=4][b]Installing mods[/b][/size]
 [list]
@@ -29,6 +29,9 @@ The game prefers its own .txb textures to a mod's .tga. On deployment, the match
 [*]While merging is on, Vortex's own .2da conflict warnings are hidden (restart Vortex after changing this).
 [/list]
 
+[size=4][b]Assistant (prototype)[/b][/size]
+Ask an AI model about crashes and mod conflicts with your own API key (Anthropic or OpenAI-compatible). It sends your mod list and, for some analyses, the end of the Vortex and game logs, only when you click, and shows the request first.
+
 [size=4][b]Installation[/b][/size]
 [list=1]
 [*]In Vortex, open Extensions.
@@ -40,3 +43,4 @@ The game prefers its own .txb textures to a mod's .tga. On deployment, the match
 Give the mod's name, the layout of its archive and what happened in game.
 
 Source code: https://github.com/Doezer-modding/jade-empire-vortex-extension
+Game imagery belongs to its respective owners.

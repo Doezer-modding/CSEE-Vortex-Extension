@@ -47,9 +47,9 @@ const PRESETS = [
   {
     id: 'vortex',
     label: 'Check Vortex problems',
-    hint: 'Vortex log only',
-    sources: { mods: false, vortexLog: true, gameLog: false },
-    prompt: 'Look at this Vortex log for problems that affect modding this game: failed installs, deployment errors, permission or path issues. Explain each in plain language with a fix.'
+    hint: 'Vortex + game logs',
+    sources: { mods: false, vortexLog: true, gameLog: true },
+    prompt: 'Look at the Vortex log and the game logs for problems that affect modding this game: failed installs, deployment errors, permission or path issues, and errors the game reports about mod files. The Vortex log covers every game, so ignore what concerns other games. Explain each in plain language with a fix.'
   }
 ]
 
@@ -67,11 +67,12 @@ function feedbackLinks () {
 // Hide the Windows/Unix user name in paths before anything is sent.
 function redact (text, home = os.homedir()) {
   let out = String(text)
-  for (const variant of new Set([home, home.replace(/\\/g, '/'), home.replace(/\//g, '\\')])) {
+  // logs also write paths as JSON, with every backslash doubled
+  for (const variant of new Set([home, home.replace(/\\/g, '/'), home.replace(/\//g, '\\'), home.replace(/\\/g, '\\\\')])) {
     if (variant) out = out.split(variant).join('~')
   }
   return out
-    .replace(/([A-Za-z]:[\\/]Users[\\/])[^\\/\s"']+/gi, '$1<user>')
+    .replace(/([A-Za-z]:[\\/]+Users[\\/]+)[^\\/\s"']+/gi, '$1<user>')
     .replace(/\/home\/[^/\s"']+/g, '/home/<user>')
 }
 
@@ -93,7 +94,9 @@ async function buildContext ({ sources, mods = [], readLog }) {
   }
   for (const [key, title] of [['vortexLog', 'Vortex log (end)'], ['gameLog', 'Game log (end)']]) {
     if (!sources[key]) continue
-    const text = await readLog(key)
+    let text = await readLog(key)
+    // Vortex's log covers every game and is mostly debug chatter
+    if (text && key === 'vortexLog') text = text.split('\n').filter(line => !line.includes('[DEBG]')).join('\n')
     parts.push(`## ${title}\n` + (text ? '```\n' + redact(tail(text)) + '\n```' : '(not found)'))
   }
   return parts.join('\n\n')
@@ -147,6 +150,8 @@ function call (method, url, headers, body) {
     const payload = body === undefined ? '' : JSON.stringify(body)
     const client = url.protocol === 'http:' ? require('http') : https
     const request = client.request(url, {
+      // a fresh connection each time: a kept-alive one the server dropped fails with ECONNRESET
+      agent: false,
       method,
       headers: body === undefined ? headers : { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload), ...headers },
       timeout: 60000
@@ -156,7 +161,9 @@ function call (method, url, headers, body) {
       response.on('end', () => resolve({ status: response.statusCode, body: Buffer.concat(chunks).toString('utf8') }))
     })
     request.on('timeout', () => request.destroy(new Error('The request to the API timed out.')))
-    request.on('error', reject)
+    request.on('error', err => reject(err.code === 'ECONNRESET'
+      ? new Error(`The connection to ${url.host} was cut (ECONNRESET). Try again; if it persists, check your antivirus, firewall or VPN.`)
+      : err))
     request.end(body === undefined ? undefined : payload)
   })
 }

@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
-- Prototype: **Assistant** page to ask Claude about your setup. Bring your own API key (Anthropic, or any OpenAI-compatible service such as OpenRouter or a local Ollama through a configurable base URL) (stored encrypted with the OS keychain when available); one-click analyses (crash, mod list, game log, Vortex log) write the prompt for you and send only what they need, and you can still ask your own question with the context you tick; a Refresh button lists the models available from the configured base URL; feedback links go to GitHub issues. What is sent (enabled mods, end of vortex.log, end of the game log), with your user name removed from paths. Not in the published ZIP until released.
+- Meets the Vortex packaging guide: Nexus game ID, name and 16:9 artwork.
+- Assistant answers show their Markdown formatting.
+- The Mod conflicts page separates what a mod changes itself from Enhanced Edition changes it would undo. The original game is not needed.
+- With merging on, lines a mod lacks and values left over from the original game are kept or dropped according to what the mod was made for, with a choice per line. This also applies to files only one mod ships.
+- Prototype: **Assistant** page to ask Claude about your setup. Bring your own API key (Anthropic, or any OpenAI-compatible service such as OpenRouter or a local Ollama through a configurable base URL) (stored encrypted with the OS keychain when available); one-click analyses (crash, mod list, game log, Vortex log) write the prompt for you and send only what they need, and you can still ask your own question with the context you tick; a Refresh button lists the models available from the configured base URL; feedback links go to GitHub issues. What is sent (enabled mods, end of vortex.log, end of the game log), with your user name removed from paths.
 
 ## 1.0.0
 

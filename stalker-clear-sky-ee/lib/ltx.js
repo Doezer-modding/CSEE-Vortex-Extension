@@ -70,10 +70,12 @@ function apply (text, settings) {
 
 // mods: [{ name, text }] in load order, the last one winning.
 // Returns the settings that mods set to different values.
-function conflicts (originalText, mods) {
+// `skip(key, setting)` drops changes that will not be merged.
+function conflicts (originalText, mods, skip = () => false) {
   const byKey = new Map()
   for (const mod of mods) {
     for (const [key, setting] of diff(originalText, mod.text).changes) {
+      if (skip(key, setting, mod)) continue
       if (!byKey.has(key)) byKey.set(key, [])
       byKey.get(key).push({ mod: mod.name, value: setting.value })
     }
@@ -84,13 +86,28 @@ function conflicts (originalText, mods) {
     .map(([key, owners]) => ({ key, original: original.get(key)?.value, owners }))
 }
 
-// Adds one mod's changes to the merged text; a saved choice beats the mod's value
-function mergeInto (mergedText, originalText, modText, choices = {}) {
-  const changes = diff(originalText, modText).changes
-  for (const [key, setting] of changes) {
-    if (choices[key] !== undefined) changes.set(key, { ...setting, value: choices[key] })
-  }
-  return apply(mergedText, changes)
+// Takes the lines holding these settings out of the text
+function remove (text, keys) {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n'
+  let section = ''
+  return text.split(/\r?\n/).filter(raw => {
+    const content = code(raw)
+    const head = content.match(HEADER)
+    if (head) section = head[1].trim().toLowerCase()
+    if (!content || head) return true
+    return !keys.has(`[${section}] ${content.split('=')[0].trim().toLowerCase()}`)
+  }).join(eol)
 }
 
-module.exports = { parse, diff, apply, conflicts, mergeInto, same }
+// Adds one mod's changes to the merged text; a saved choice beats the mod's value
+function mergeInto (mergedText, originalText, modText, choices = {}, skip = () => false, drop = new Set()) {
+  const changes = diff(originalText, modText).changes
+  for (const [key, setting] of changes) {
+    if (skip(key, setting)) changes.delete(key)
+    else if (choices[key] !== undefined) changes.set(key, { ...setting, value: choices[key] })
+  }
+  const applied = apply(mergedText, changes)
+  return drop.size ? remove(applied, drop) : applied
+}
+
+module.exports = { parse, diff, apply, remove, conflicts, mergeInto, same }

@@ -118,6 +118,7 @@ function openArchive (db) {
   }
   return {
     has: name => entries.has(name),
+    names: () => [...entries.keys()],
     read (name) {
       const f = entries.get(name)
       const raw = Buffer.alloc(f.packed)

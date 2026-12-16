@@ -40,6 +40,15 @@ const text = JSON.stringify(Page({ api: {}, merger: { settings: { enabled: true,
 for (const expected of ['[actor] weight', 'Mod order: 1000 (c)', 'Original: 60', 'Merged mods', 'a  +  c', 'merged, 1 to choose', 'original Clear Sky', 'removes 1', 'Adds nothing your game', 'Deploy mods']) {
   assert.ok(text.includes(expected), expected)
 }
+// every line is listed without opening anything, with what deployment will do lit
+state = ['', 'all', 200]
+const lines = JSON.stringify(Page.LinesPanel({
+  files: [{ file: 'gamedata/configs/a.ltx', items: [{ key: '[s] new', kind: 'missing', mod: 'old', follow: false, update: true }] }],
+  settings: { enabled: true, lines: {} }
+}))
+for (const expected of ['configs/a.ltx', '[s] new', 'drops the line', 'game update?', '"btn btn-xs btn-primary","disabled":false']) {
+  assert.ok(lines.includes(expected) || lines.includes(JSON.stringify(expected).slice(1, -1)), expected)
+}
 // Vortex's .ltx warnings are hidden only when merging was on at startup
 const merging = require('../lib/merge')
 assert.strictEqual(merging.create({}, 'game').hidden, false)
@@ -61,6 +70,51 @@ const stale = merging.create(api, 'off').prepare('p').then(() =>
 const game = '<w><main><btn name="load"/><btn name="store"/></main><mods><btn name="back"/></mods></w>'
 fs.mkdirSync(path.join(tmp, 'gamedata'))
 fs.writeFileSync(path.join(tmp, 'gamedata', 'menu.xml'), '<w><main><btn name="load"/><!-- <btn name="store"/> --><btn name="back"/></main></w>')
+// three-way: what the mod did versus what Enhanced Edition changed since 2008
+const three = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-three-'))
+fs.mkdirSync(path.join(three, 'gamedata'), { recursive: true })
+fs.writeFileSync(path.join(three, 'gamedata', 'a.ltx'), '[s]\nkept = 1\nmine = 9\nboth = 7\n')
+const archiveOf = text => ({ has: () => true, read: () => Buffer.from(text) })
+const enhanced = '[s]\nkept = 2\nmine = 1\nboth = 2\nnew = 1\n'
+const snapshot = require('../lib/classic')
+const { analyze, assess, facts } = require('../lib/conflicts')
+const classic = snapshot.fromFacts({
+  'gamedata/a.ltx': facts('gamedata/a.ltx', enhanced, '[s]\nkept = 1\nmine = 1\nboth = 1\n')
+})
+const mine = '[s]\nkept = 1\nmine = 9\nboth = 7\n'
+assert.strictEqual(ltx.mergeInto(enhanced, enhanced, mine, {},
+  (key, setting) => snapshot.isLeftover(classic('gamedata/a.ltx'), key, setting)),
+'[s]\nkept = 2\nmine = 9\nboth = 7\nnew = 1\n')
+const other = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-other-'))
+fs.mkdirSync(path.join(other, 'gamedata'))
+fs.writeFileSync(path.join(other, 'gamedata', 'a.ltx'), enhanced.replace('mine = 1', 'mine = 5'))
+analyze([{ name: 'old', dir: three, classic: true }, { name: 'new', dir: other }], archiveOf(enhanced), classic).then(files => {
+  assert.deepStrictEqual(files[0].items.map(i => [i.mod, i.key, i.kind, i.follow]),
+    [['old', '[s] kept', 'value', false], ['old', '[s] new', 'missing', false]])
+  assert.ok(files[0].merge)
+  assert.deepStrictEqual(files[0].settings.map(s => s.key), ['[s] mine'])
+  return assess({ dir: three }, archiveOf(enhanced), classic)
+}).then(result => {
+  fs.rmSync(other, { recursive: true, force: true })
+  assert.deepStrictEqual(result.files[0].undone, ['[s] kept: 2 -> 1', '[s] new (new in Enhanced Edition, dropped)'])
+  assert.deepStrictEqual(result.files[0].edited, ['[s] mine: 1 -> 9', '[s] both: 2 -> 7 (Enhanced Edition changed this too)'])
+  assert.deepStrictEqual(result.files[0].removed, [])
+  fs.rmSync(three, { recursive: true, force: true })
+})
+
+// origin and file date decide the default; a choice overrides it
+const { lineItems, mergeRules } = require('../lib/conflicts')
+const without = '[s]\nkept = 1\nmine = 9\nboth = 7\n'
+const decide = (mod, outdated, overrides) => lineItems(enhanced, without, classic('gamedata/a.ltx'), mod, outdated, overrides)
+  .map(i => i.follow)
+assert.deepStrictEqual(decide({ classic: false }, false), [true, true])
+assert.deepStrictEqual(decide({ classic: true }, false), [false, false])
+assert.deepStrictEqual(decide({ classic: false }, true), [true, false])
+assert.deepStrictEqual(decide({ classic: true }, false, { '[s] new': 'mod' }), [false, true])
+const rules = mergeRules(lineItems(enhanced, without, classic('gamedata/a.ltx'), { classic: false }, false))
+assert.strictEqual(ltx.mergeInto(enhanced, enhanced, without, {}, rules.skip, rules.drop),
+  '[s]\nkept = 1\nmine = 9\nboth = 7\n')
+
 stale.then(() => require('../lib/conflicts').assess({ dir: tmp }, { has: () => true, read: () => Buffer.from(game) })).then(result => {
   assert.deepStrictEqual(result.files[0].removed, ['main > store', 'mods'])
   assert.strictEqual(result.added, 0)
