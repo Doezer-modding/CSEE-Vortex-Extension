@@ -44,7 +44,7 @@ function create (api, gameId, classicId) {
     const enabled = Object.values(state.persistent.mods[gameId] || {})
       .filter(mod => profile.modState?.[mod.id]?.enabled && mod.installationPath)
     return (await util.sortMods(gameId, enabled, api)).map(mod => {
-      const detected = mod.attributes?.downloadGame === classicId
+      const detected = snapshot.fromClassic(mod, state, classicId)
       const origin = settings.origins[mod.id]
       return {
         id: mod.id,
