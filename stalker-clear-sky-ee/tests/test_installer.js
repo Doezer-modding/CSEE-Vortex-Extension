@@ -76,6 +76,12 @@ async function run () {
   assert.deepStrictEqual(
     await extension.findClashes([{ name: 'one', dir: path.join(tmp, 'one') }, { name: 'two', dir: path.join(tmp, 'two') }]),
     [{ file: p('gamedata/system.ltx'), mods: ['one', 'two'] }])
+  // a classic archive added from disk is filed under this game; its looked-up origin still counts
+  const { fromClassic } = require('../lib/classic')
+  const imported = domainName => fromClassic({ archiveId: 'a', attributes: { downloadGame: ID } },
+    { persistent: { downloads: { files: { a: { modInfo: { meta: { domainName } } } } } } }, 'stalkerclearsky')
+  assert.strictEqual(imported('stalkerclearsky'), true)
+  assert.strictEqual(imported(ID), false)
   // deployment warnings
   staging = tmp
   const shown = {}

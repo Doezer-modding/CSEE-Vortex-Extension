@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- Classic mods added from a file on disk are now marked as such.
+- The "Made for" choice on the Mod conflicts page also applies to the mod list column and the deployment warning.
+
 ## 1.1.0
 
 - Meets the Vortex packaging guide: Nexus game ID, name and 16:9 artwork.

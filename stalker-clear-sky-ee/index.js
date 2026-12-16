@@ -3,6 +3,7 @@ const path = require('path')
 const { copyFile, readFile, writeFile } = require('fs').promises
 const { fs, log, selectors, util } = require('vortex-api')
 const merging = require('./lib/merge')
+const { fromClassic } = require('./lib/classic')
 const manual = require('./lib/manual')
 const assistant = require('./lib/assistant')
 
@@ -63,7 +64,7 @@ function main (context) {
           'No logs or saves yet. Start the game once.', err, { allowReport: false }))
     },
     () => selectors.activeGameId(context.api.getState()) === GAME_ID)
-  context.registerTableAttribute('mods', classicColumn(context.api))
+  context.registerTableAttribute('mods', classicColumn(context.api, merger))
   context.registerTest('stalker-cs-gamedata', 'gamemode-activated', () => checkGameData(context.api))
   context.registerMerge(merger.test, merger.merge, '')
   context.registerMainPage('conflict', 'Mod conflicts', props => require('./lib/page')(props), {
@@ -86,10 +87,12 @@ function main (context) {
     props: () => ({ deps: assistantDeps })
   })
   context.once(() => {
+    // the column reads the "Made for" choices
+    merger.load()
     context.api.onAsync('will-deploy', profileId => merger.prepare(profileId)
       .catch(err => context.api.showErrorNotification('Clear Sky: files will not be merged', err)))
     context.api.onAsync('did-deploy', (profileId, deployment) =>
-      checkDeployment(context.api, profileId, deployment, merger.settings.enabled)
+      checkDeployment(context.api, profileId, deployment, merger.settings.enabled, merger.settings.origins)
         .catch(err => log('warn', 'Clear Sky deployment check failed', err.message)))
   })
   return true
@@ -135,8 +138,13 @@ async function latestGameLog (root, depth = 3) {
 }
 
 // Column in the mod list marking mods downloaded from the original game's page
-function classicColumn (api) {
-  const calc = mod => mod.attributes?.downloadGame === CLASSIC_ID ? 'Original Clear Sky' : ''
+// The "Made for" choice on the Mod conflicts page wins over what Vortex recorded
+function isClassic (api, mod, origins = {}) {
+  return origins[mod.id] ? origins[mod.id] === 'classic' : fromClassic(mod, api.getState(), CLASSIC_ID)
+}
+
+function classicColumn (api, merger) {
+  const calc = mod => isClassic(api, mod, merger.settings.origins) ? 'Original Clear Sky' : ''
   return {
     id: 'stalker-cs-classic',
     name: 'Classic mod',
@@ -334,7 +342,7 @@ function warn (api, id, show, message, title, text, extra = []) {
   })
 }
 
-async function checkDeployment (api, profileId, deployment, merging = false) {
+async function checkDeployment (api, profileId, deployment, merging = false, origins = {}) {
   const state = api.getState()
   const profile = state.persistent.profiles[profileId]
   if (!profile || profile.gameId !== GAME_ID) return
@@ -344,7 +352,7 @@ async function checkDeployment (api, profileId, deployment, merging = false) {
     .map(mod => ({
       name: mod.attributes?.customFileName || mod.attributes?.name || mod.id,
       dir: path.join(staging, mod.installationPath),
-      classic: mod.attributes?.downloadGame === CLASSIC_ID
+      classic: isClassic(api, mod, origins)
     }))
 
   const classic = mods.filter(mod => mod.classic).map(mod => mod.name)

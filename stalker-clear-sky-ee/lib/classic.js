@@ -35,4 +35,12 @@ function fromFacts (files) {
 // True when the mod's value is the original game's and Enhanced Edition's is another
 const isLeftover = (facts, key, setting) => !!facts && facts.was.has(hash(settingId(key, setting)))
 
-module.exports = { DATA, fromFacts, hash, isLeftover, load, settingId }
+// True when the mod comes from the original game's Nexus page. An archive added from disk is
+// filed under the active game, so the origin Vortex looked up from the file counts too.
+function fromClassic (mod, state, classicId) {
+  const info = state.persistent.downloads?.files?.[mod.archiveId]?.modInfo
+  return [mod.attributes?.downloadGame, info?.meta?.domainName, info?.meta?.gameId, info?.nexus?.ids?.gameId]
+    .includes(classicId) || (mod.attributes?.homepage || '').includes(`/${classicId}/`)
+}
+
+module.exports = { DATA, fromClassic, fromFacts, hash, isLeftover, load, settingId }
