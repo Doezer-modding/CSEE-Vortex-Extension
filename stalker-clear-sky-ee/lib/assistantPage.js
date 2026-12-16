@@ -2,12 +2,13 @@
 const React = require('react')
 const { MainPage } = require('vortex-api')
 const assistant = require('./assistant')
+const markdown = require('./markdown')
 
 const h = React.createElement
 const SOURCES = [
   ['mods', 'Enabled mods and load order'],
   ['vortexLog', 'End of vortex.log'],
-  ['gameLog', 'End of the latest game log (Saved Games)']
+  ['gameLog', 'End of the latest game logs (Saved Games)']
 ]
 const fit = { height: 'auto', flex: '0 0 auto' }
 
@@ -87,8 +88,8 @@ function Page ({ deps }) {
   const bubble = (entry, i) => h('div', {
     key: i,
     className: entry.role === 'user' ? 'well well-sm' : 'panel panel-default',
-    style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', padding: 10, margin: '8px 0', ...fit }
-  }, entry.label || entry.content)
+    style: { whiteSpace: entry.role === 'user' ? 'pre-wrap' : 'normal', overflowWrap: 'anywhere', padding: 10, margin: '8px 0', ...fit }
+  }, entry.role === 'user' ? entry.label || entry.content : markdown(entry.content))
 
   return h(MainPage, null,
     h(MainPage.Header, null, h('h3', null, 'Assistant (prototype)')),
@@ -103,7 +104,7 @@ function Page ({ deps }) {
             h('li', null, 'The assistant\'s instructions and the text of your question or analysis.'),
             h('li', null, 'The previous messages of this chat, including the answers, up to the last 20. "New chat" clears them.'),
             h('li', null, 'The mod list, if used: names as shown in Vortex, load order, and whether a mod comes from the original Clear Sky page. No versions, no file paths, no mod files.'),
-            h('li', null, 'The last 12 KB of vortex.log and/or of the latest game log, if used. Logs can contain file paths, mod names and your PC\'s settings. Only your Windows user name in paths is replaced; nothing else is removed.'),
+            h('li', null, 'The last 12 KB of vortex.log (debug lines left out; other games can still appear) and/or of the newest game logs (xray.log and the engine report), if used. Logs can contain file paths, mod names and your PC\'s settings. Only your Windows user name in paths is replaced; nothing else is removed.'),
             h('li', null, 'Separately, "Refresh models" sends only your API key to the same base URL to ask which models exist. No mod list, no logs, no chat.'),
             h('li', null, 'Technical data any web request carries, such as your IP address.')),
           h('p', { style: { margin: '4px 0' } }, 'Never sent: your saves, game files, other Vortex settings, or anything not listed above. Your API key is stored only on this PC. The provider\'s own policy decides how long it keeps what it receives.')),

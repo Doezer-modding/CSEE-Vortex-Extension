@@ -2,16 +2,24 @@
 const path = require('path')
 const fsp = require('fs').promises
 const { log, selectors, util } = require('vortex-api')
-const { analyze, originals } = require('./conflicts')
+const { analyze, lineItems, mergeRules, olderThan, originals } = require('./conflicts')
 const ltx = require('./ltx')
+const snapshot = require('./classic')
 
 function create (api, gameId, classicId) {
   // what the next deployment will merge: slash path -> relative path
   let plan = new Map()
+  // mod folder -> mod, and the date of the game's data, as of that plan
+  let byFolder = new Map()
+  let dataTime
   const userDir = () => path.join(util.getVortexPath('userData'), gameId)
   const settingsFile = () => path.join(userDir(), 'merge-settings.json')
   const baseDir = () => path.join(userDir(), 'originals')
-  let settings = { enabled: false, choices: {} }
+  // choices: clashing values; lines: keep or drop per line; origins: 'classic' or 'ee' per mod
+  let settings = { enabled: false, choices: {}, lines: {}, origins: {} }
+
+  // null when the fingerprint file is missing: nothing is skipped then
+  const classic = snapshot.load()
 
   async function load () {
     try {
@@ -35,17 +43,28 @@ function create (api, gameId, classicId) {
     const staging = selectors.installPathForGame(state, gameId)
     const enabled = Object.values(state.persistent.mods[gameId] || {})
       .filter(mod => profile.modState?.[mod.id]?.enabled && mod.installationPath)
-    return (await util.sortMods(gameId, enabled, api)).map(mod => ({
-      name: util.renderModName(mod) || mod.id,
-      dir: path.join(staging, mod.installationPath),
-      classic: mod.attributes?.downloadGame === classicId
-    }))
+    return (await util.sortMods(gameId, enabled, api)).map(mod => {
+      const detected = mod.attributes?.downloadGame === classicId
+      const origin = settings.origins[mod.id]
+      return {
+        id: mod.id,
+        name: util.renderModName(mod) || mod.id,
+        dir: path.join(staging, mod.installationPath),
+        detected,
+        classic: origin ? origin === 'classic' : detected
+      }
+    })
   }
+
+  // When the game's files last changed, to spot mods made before an update
+  const gameTime = () => fsp.stat(path.join(gameDir(), 'resources', 'configs.db'))
+    .then(stat => stat.mtimeMs, () => undefined)
 
   const gameDir = () => api.getState().settings.gameMode.discovered[gameId]?.path
 
   // Runs before each deployment: copies out the originals of the files to merge
   async function prepare (profileId) {
+    await load()
     const mods = await enabledMods(profileId)
     if (mods === null) return
     plan = new Map()
@@ -53,11 +72,12 @@ function create (api, gameId, classicId) {
     // without this the last result stays deployed after its mods are disabled
     await fsp.rm(path.join(selectors.installPathForGame(api.getState(), gameId), '__merged'),
       { recursive: true, force: true })
-    await load()
     if (!settings.enabled) return
+    byFolder = new Map(mods.map(mod => [path.basename(mod.dir).toLowerCase(), mod]))
+    dataTime = await gameTime()
     const archive = originals(gameDir())
     try {
-      for (const file of (await analyze(mods, archive)).filter(f => f.mergeable)) {
+      for (const file of (await analyze(mods, archive, classic, { gameTime: dataTime, lines: settings.lines })).filter(f => f.merge)) {
         const target = path.join(baseDir(), file.rel)
         await fsp.mkdir(path.dirname(target), { recursive: true })
         await fsp.writeFile(target, archive.read(file.file))
@@ -89,7 +109,11 @@ function create (api, gameId, classicId) {
       [target, path.join(baseDir(), rel), filePath].map(file => fsp.readFile(file, 'latin1')))
     let result
     try {
-      result = ltx.mergeInto(merged, original, mod, settings.choices[key])
+      const folder = path.relative(selectors.installPathForGame(api.getState(), gameId), filePath)
+        .split(path.sep)[0].toLowerCase()
+      const rules = mergeRules(lineItems(original, mod, classic?.(key),
+        byFolder.get(folder) || { classic: false }, await olderThan(filePath, dataTime), settings.lines[key]))
+      result = ltx.mergeInto(merged, original, mod, settings.choices[key], rules.skip, rules.drop)
     } catch (err) {
       // never block a deployment: behave as if the files were not merged
       log('warn', 'Clear Sky merge failed, using the mod file as is', { file: key, error: err.message })
@@ -106,7 +130,7 @@ function create (api, gameId, classicId) {
     // no settings saved yet: keep Vortex's warnings
   }
 
-  return { gameId, hidden, prepare, test, merge, load, save, enabledMods, gameDir, get settings () { return settings } }
+  return { gameId, hidden, prepare, test, merge, load, save, enabledMods, gameDir, gameTime, classic, get settings () { return settings } }
 }
 
 module.exports = { create }

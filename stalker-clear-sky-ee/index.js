@@ -39,7 +39,7 @@ function main (context) {
     queryPath: findGame,
     supportedTools: [],
     queryModPath: () => '.',
-    logo: 'gameart.jpg',
+    logo: 'gameart.png',
     executable: () => 'xrEngine.exe',
     requiredFiles: ['fsgame_cs.ltx'],
     setup: discovery => fs.ensureDirWritableAsync(discovery.path, () => Promise.resolve()),
@@ -103,28 +103,35 @@ function createAssistantDeps (api, merger) {
   return {
     open: url => util.opn(url).catch(err => log('warn', 'Could not open the feedback page', err.message)),
     settings: assistant.settingsStore(require('fs').promises, userData(), safeStorage),
-    mods: async () => (await merger.enabledMods() || []).map(mod => ({ name: mod.name, classic: mod.classic })),
+    mods: async () => (await merger.load(), await merger.enabledMods() || []).map(mod => ({ name: mod.name, classic: mod.classic })),
     readLog: key => key === 'vortexLog'
       ? readFile(path.join(userData(), 'vortex.log'), 'utf8').catch(() => undefined)
       : latestGameLog(path.join(util.getVortexPath('home'), 'Saved Games', SAVES_DIR))
   }
 }
 
-// Newest *.log under the game's Saved Games folder (xrEngine writes one per store)
+// The newest xray.log and the newest engine report under the game's Saved Games folder
+// (xrEngine keeps them per store). Each gets half of what is sent.
 async function latestGameLog (root, depth = 3) {
   const { readdir, stat } = require('fs').promises
-  let best
+  const best = {}
   async function scan (dir, left) {
     for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
       const file = path.join(dir, entry.name)
       if (entry.isDirectory()) { if (left > 0) await scan(file, left - 1) } else if (/\.log$/i.test(entry.name)) {
         const { mtimeMs } = await stat(file).catch(() => ({ mtimeMs: 0 }))
-        if (!best || mtimeMs > best.mtimeMs) best = { file, mtimeMs }
+        const kind = /^xrengine/i.test(entry.name) ? 'report' : 'session'
+        if (!best[kind] || mtimeMs > best[kind].mtimeMs) best[kind] = { name: entry.name, file, mtimeMs }
       }
     }
   }
   await scan(root, depth)
-  return best ? readFile(best.file, 'utf8').catch(() => undefined) : undefined
+  const parts = []
+  for (const log of Object.values(best).sort((a, b) => a.mtimeMs - b.mtimeMs)) {
+    const text = await readFile(log.file, 'utf8').catch(() => undefined)
+    if (text !== undefined) parts.push(`--- ${log.name}\n${assistant.tail(text, 5.5 * 1024)}`)
+  }
+  return parts.join('\n') || undefined
 }
 
 // Column in the mod list marking mods downloaded from the original game's page

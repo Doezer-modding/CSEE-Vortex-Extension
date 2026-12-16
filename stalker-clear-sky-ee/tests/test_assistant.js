@@ -6,6 +6,8 @@ const Module = require('module')
 const assistant = require('../lib/assistant')
 
 // paths are stripped of the user name; logs are cut to their end
+assert.strictEqual(assistant.redact('{"p":"c:\\\\users\\\\jane\\\\x"}', 'C:\\Users\\Jane'), '{"p":"c:\\\\users\\\\<user>\\\\x"}')
+assert.strictEqual(assistant.redact('C:\\\\Users\\\\Jane\\\\x', 'C:\\Users\\Jane'), '~\\\\x')
 assert.strictEqual(assistant.redact('C:\\Users\\Vincent\\Saved Games\\x.log', 'C:\\Users\\Vincent'), '~\\Saved Games\\x.log')
 assert.ok(!assistant.redact('D:\\Users\\Bob\\a', 'C:\\Users\\Vincent').includes('Bob'))
 assert.ok(assistant.tail('a'.repeat(50000)).length < 13000)
@@ -60,6 +62,8 @@ async function main () {
   assert.ok(context.includes('1. Weapons [made for original Clear Sky]') && context.includes('2. Sounds'))
   assert.ok(!context.includes('Vincent'))
   assert.strictEqual(await assistant.buildContext({ sources: {}, mods, readLog }), '')
+  const quiet = await assistant.buildContext({ sources: { vortexLog: true }, readLog: async () => 'x [DEBG] noise\nx [WARN] kept' })
+  assert.ok(quiet.includes('kept') && !quiet.includes('noise'))
 
   // request shape: current model, history window, context in the system prompt
   const history = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: String(i), extra: 1 }))
