@@ -30,6 +30,15 @@ const load = Module._load
 Module._load = (name, ...rest) => name === 'react' ? React
   : name === 'vortex-api' ? mock
     : load(name, ...rest)
+// lines a mod moved into a new #include file stay removed, for classic mods too
+{
+  const base = '[a]\r\nx = 1\r\n[b]\r\ny = 2\r\n'
+  const split = '#include "extra.ltx"\r\n[a]\r\nx = 1\r\n'
+  const { lineItems, mergeRules } = require('../lib/conflicts')
+  const rules = mergeRules(lineItems(base, split, null, { classic: true }, false))
+  const merged = ltx.mergeInto(base, base, split, undefined, rules.skip, rules.drop)
+  assert.ok(!merged.includes('[b]') && !merged.includes('y = 2') && merged.includes('#include "extra.ltx"'), merged)
+}
 const Page = require('../lib/page')
 const data = {
   files: [{ file: 'f.ltx', mergeable: true, mods: ['a', 'c'], settings: [{ key: '[actor] weight', original: '60', owners: [{ mod: 'a', value: '180' }, { mod: 'c', value: '1000' }] }] }],

@@ -2,8 +2,6 @@
 
 Lets Vortex detect the game and install its mods.
 
-**Preview: the installer is tested offline but not yet confirmed in Vortex or in-game.**
-
 ## Features
 
 - Detects the GOG or Steam release (only a GOG install has been seen so far).
@@ -60,6 +58,13 @@ an Enhanced Edition mod is followed, and for an original Clear Sky mod the Enhan
 kept; you can override each line. Only mods downloaded from the original game's page are recognised as
 original, so set "Made for" on a mod's row for others. A line Enhanced Edition added, missing from a mod
 file older than the game's data, is kept by default: file dates are only a hint.
+
+## Load Order tab
+
+Lists the enabled mods; drag them to set which one wins. When two mods have the same file, the lower one is
+used (with `.ltx` merging on, their changes are combined and the lower mod wins where they clash). Moving a
+mod replaces the Vortex load order rules between it and the mods it passes, so deploy afterwards. Conflicts
+you have not moved are still Vortex's to ask about. Not yet confirmed in Vortex.
 
 ## Assistant (prototype)
 

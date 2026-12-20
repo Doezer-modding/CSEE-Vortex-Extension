@@ -1,48 +1,48 @@
-// Vortex extension for S.T.A.L.K.E.R. Clear Sky Enhanced Edition
+// Vortex extension for the S.T.A.L.K.E.R. Enhanced Editions
 const path = require('path')
 const { copyFile, readFile, writeFile } = require('fs').promises
 const { fs, log, selectors, util } = require('vortex-api')
 const merging = require('./lib/merge')
 const { fromClassic } = require('./lib/classic')
+const { register: registerLoadOrder } = require('./lib/loadOrder')
 const manual = require('./lib/manual')
 const assistant = require('./lib/assistant')
+const GAME = require('./game')
 
-const PAGE_ID = 'stalker-cs-conflicts'
-const FILES_PAGE_ID = 'stalker-cs-unmanaged'
-const ASSISTANT_PAGE_ID = 'stalker-cs-assistant'
+const PAGE_ID = `stalker-${GAME.key}-conflicts`
+const FILES_PAGE_ID = `stalker-${GAME.key}-unmanaged`
+const ASSISTANT_PAGE_ID = `stalker-${GAME.key}-assistant`
 
-const GAME_ID = 'stalkerclearskyenhancededition'
-const STEAMAPP_ID = '2427420'
-const GOGAPP_ID = '1709591792'
+const GAME_ID = GAME.id
+const STEAMAPP_ID = GAME.steamId
+const GOGAPP_ID = GAME.gogId
 // Folders that sit directly in the game directory
 const ROOT_DIRS = ['gamedata', 'bin']
 // Folders that sit inside gamedata, for archives packed without it
-const GAMEDATA_DIRS = ['anims', 'configs', 'meshes', 'scripts', 'shaders', 'sounds', 'spawns', 'textures']
-// Packed archives (.db, .db0, .xdb) and the folders fsgame_cs.ltx reads them from
+const GAMEDATA_DIRS = ['anims', GAME.configDir, 'meshes', 'scripts', 'shaders', 'sounds', 'spawns', 'textures']
+// Packed archives (.db, .db0, .xdb) and the folders fsgame reads them from
 const DB_FILE = /\.x?db[0-9a-z]?$/i
 const DB_DIRS = ['patches', 'resources', 'levels', 'localization', 'mp']
-const FSGAME = 'fsgame_cs.ltx'
+const FSGAME = GAME.fsgame
 // Loose files are only read when this fsgame line is set like this
 const GAME_DATA_LINE = '$game_data$ = true | true | $fs_root$ | gamedata\\'
 const GAME_DATA_RE = /^[ \t]*\$game_data\$[ \t]*=[^\r\n]*/m
 const RESHADE_URL = 'https://reshade.me'
-// Nexus page of the original (2008) Clear Sky
-const CLASSIC_ID = 'stalkerclearsky'
-// Under "Saved Games", with one subfolder per store
-const SAVES_DIR = 'stalker clear sky - ee'
+const CLASSIC_ID = GAME.classicId
+const SAVES_DIR = GAME.savesDir
 
 function main (context) {
   const merger = merging.create(context.api, GAME_ID, CLASSIC_ID)
   context.registerGame({
     id: GAME_ID,
-    name: 'S.T.A.L.K.E.R Clear Sky Enhanced Edition',
+    name: GAME.name,
     mergeMods: true,
     queryPath: findGame,
     supportedTools: [],
     queryModPath: () => '.',
     logo: 'gameart.png',
     executable: () => 'xrEngine.exe',
-    requiredFiles: ['fsgame_cs.ltx'],
+    requiredFiles: [FSGAME],
     setup: discovery => fs.ensureDirWritableAsync(discovery.path, () => Promise.resolve()),
     environment: {
       SteamAPPId: STEAMAPP_ID
@@ -55,7 +55,7 @@ function main (context) {
       ignoreConflicts: merger.hidden ? ['**/*.ltx'] : []
     }
   })
-  context.registerInstaller('stalker-clear-sky-ee-mod', 25, testSupportedContent,
+  context.registerInstaller(`stalker-${GAME.key}-ee-mod`, 25, testSupportedContent,
     (files, destinationPath) => installContent(context.api, files, destinationPath))
   context.registerAction('mod-icons', 300, 'open-ext', {}, 'Open game logs and saves',
     () => {
@@ -65,8 +65,9 @@ function main (context) {
     },
     () => selectors.activeGameId(context.api.getState()) === GAME_ID)
   context.registerTableAttribute('mods', classicColumn(context.api, merger))
-  context.registerTest('stalker-cs-gamedata', 'gamemode-activated', () => checkGameData(context.api))
+  context.registerTest(`stalker-${GAME.key}-gamedata`, 'gamemode-activated', () => checkGameData(context.api))
   context.registerMerge(merger.test, merger.merge, '')
+  registerLoadOrder(context, GAME_ID)
   context.registerMainPage('conflict', 'Mod conflicts', props => require('./lib/page')(props), {
     id: PAGE_ID,
     group: 'per-game',
@@ -90,10 +91,10 @@ function main (context) {
     // the column reads the "Made for" choices
     merger.load()
     context.api.onAsync('will-deploy', profileId => merger.prepare(profileId)
-      .catch(err => context.api.showErrorNotification('Clear Sky: files will not be merged', err)))
+      .catch(err => context.api.showErrorNotification(`${GAME.short}: files will not be merged`, err)))
     context.api.onAsync('did-deploy', (profileId, deployment) =>
       checkDeployment(context.api, profileId, deployment, merger.settings.enabled, merger.settings.origins)
-        .catch(err => log('warn', 'Clear Sky deployment check failed', err.message)))
+        .catch(err => log('warn', `${GAME.short} deployment check failed`, err.message)))
   })
   return true
 }
@@ -144,11 +145,11 @@ function isClassic (api, mod, origins = {}) {
 }
 
 function classicColumn (api, merger) {
-  const calc = mod => isClassic(api, mod, merger.settings.origins) ? 'Original Clear Sky' : ''
+  const calc = mod => isClassic(api, mod, merger.settings.origins) ? `Original ${GAME.short}` : ''
   return {
-    id: 'stalker-cs-classic',
+    id: `stalker-${GAME.key}-classic`,
     name: 'Classic mod',
-    description: 'Made for the original Clear Sky, may not work on Enhanced Edition',
+    description: `Made for the original ${GAME.short}, may not work on Enhanced Edition`,
     placement: 'table',
     position: 60,
     isDefaultVisible: true,
@@ -356,15 +357,15 @@ async function checkDeployment (api, profileId, deployment, merging = false, ori
     }))
 
   const classic = mods.filter(mod => mod.classic).map(mod => mod.name)
-  warn(api, 'stalker-cs-classic-mods', classic.length > 0,
-    `${classic.length} mod(s) made for the original Clear Sky`, 'Mods for the original game',
+  warn(api, `stalker-${GAME.key}-classic-mods`, classic.length > 0,
+    `${classic.length} mod(s) made for the original ${GAME.short}`, 'Mods for the original game',
     'These come from the original game\'s Nexus page and may not work on Enhanced Edition:\n\n' +
     classic.join('\n'))
 
   const game = state.settings.gameMode.discovered[GAME_ID]?.path
   if (game) {
     const fsgame = await readFile(path.join(game, FSGAME), 'latin1').catch(() => null)
-    warn(api, 'stalker-cs-gamedata-off', fsgame !== null && !isGameDataEnabled(fsgame),
+    warn(api, `stalker-${GAME.key}-gamedata-off`, fsgame !== null && !isGameDataEnabled(fsgame),
       'The game is not reading the gamedata folder', 'gamedata is disabled',
       `Mods will have no effect until this line in ${FSGAME} reads:\n\n${GAME_DATA_LINE}`,
       [{ title: 'Fix', action: dismiss => enableGameData(path.join(game, FSGAME)).then(dismiss)
@@ -373,7 +374,7 @@ async function checkDeployment (api, profileId, deployment, merging = false, ori
     // ReShade writes ReShade.ini next to the game's executable when it is set up
     const presets = await findPresets(mods)
     const reshade = await readFile(path.join(game, 'ReShade.ini')).then(() => true, () => false)
-    warn(api, 'stalker-cs-reshade-missing', presets.length > 0 && !reshade,
+    warn(api, `stalker-${GAME.key}-reshade-missing`, presets.length > 0 && !reshade,
       'ReShade is required by an enabled mod', 'ReShade is not installed',
       'These mods are ReShade presets and do nothing without ReShade:\n\n' + presets.join('\n') +
       `\n\nInstall ReShade on xrEngine.exe in ${game}, include the effects the preset lists, ` +
@@ -398,7 +399,7 @@ async function checkDeployment (api, profileId, deployment, merging = false, ori
   const clashes = await findClashes(mods)
   const text = 'Open the Mod conflicts page to see which settings clash and to turn merging on. ' +
     'Without merging, one mod wins each whole file.'
-  warn(api, 'stalker-cs-text-clashes', !merging && clashes.length > 0,
+  warn(api, `stalker-${GAME.key}-text-clashes`, !merging && clashes.length > 0,
     `${clashes.length} config or script file(s) edited by several mods`, 'Mods editing the same files', text,
     [{ title: 'Review', action: () => api.events.emit('show-main-page', PAGE_ID) }])
 }

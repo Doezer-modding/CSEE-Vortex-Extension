@@ -10,12 +10,14 @@ const API_VERSION = '2023-06-01'
 const MAX_LOG_BYTES = 12 * 1024
 const MAX_MODS = 300
 const MAX_HISTORY = 20
+const GAME = require('../game')
+// one file for all the games: the key only has to be typed once
 const SETTINGS_FILE = 'stalker-cs-assistant.json'
 
 const SYSTEM_PROMPT = [
-  'You are the modding assistant built into the Vortex extension for S.T.A.L.K.E.R.: Clear Sky Enhanced Edition.',
+  `You are the modding assistant built into the Vortex extension for ${GAME.name}.`,
   'You help players diagnose crashes at startup or on level load, mod conflicts (loose gamedata files, .db/.xdb archives, .ltx config merges),',
-  'wrong install layouts, and mods made for the original Clear Sky that may not work on Enhanced Edition.',
+  `wrong install layouts, and mods made for the original ${GAME.short} that may not work on Enhanced Edition.`,
   'Use only the context supplied (mod list, log excerpts). If it is not enough, say what else you need instead of guessing.',
   'Be concise, answer in the language the user writes in, and give concrete steps. Never ask for the API key.'
 ].join(' ')
@@ -35,7 +37,7 @@ const PRESETS = [
     label: 'Review my mod list',
     hint: 'Mods only',
     sources: { mods: true, vortexLog: false, gameLog: false },
-    prompt: 'Review my enabled mods and load order for Enhanced Edition. Point out mods made for the original Clear Sky that may not work, mods that usually conflict (same files or .ltx settings), and anything in the load order that looks wrong. Be specific and short; say nothing about mods that look fine.'
+    prompt: 'Review my enabled mods and load order for Enhanced Edition. Point out mods made for the original ' + GAME.short + ' that may not work, mods that usually conflict (same files or .ltx settings), and anything in the load order that looks wrong. Be specific and short; say nothing about mods that look fine.'
   },
   {
     id: 'log',
@@ -89,7 +91,7 @@ async function buildContext ({ sources, mods = [], readLog }) {
   if (sources.mods) {
     const list = mods.slice(0, MAX_MODS)
     parts.push(`## Enabled mods, in load order (${mods.length})\n` + (list.length
-      ? list.map((mod, i) => `${i + 1}. ${mod.name}${mod.classic ? ' [made for original Clear Sky]' : ''}`).join('\n')
+      ? list.map((mod, i) => `${i + 1}. ${mod.name}${mod.classic ? ` [made for original ${GAME.short}]` : ''}`).join('\n')
       : '(none)'))
   }
   for (const [key, title] of [['vortexLog', 'Vortex log (end)'], ['gameLog', 'Game log (end)']]) {

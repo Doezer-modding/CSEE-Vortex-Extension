@@ -1,5 +1,6 @@
 // "Assistant" page: chat with Claude, with the context the user ticks
 const React = require('react')
+const GAME = require('../game')
 const { MainPage } = require('vortex-api')
 const assistant = require('./assistant')
 const markdown = require('./markdown')
@@ -103,7 +104,7 @@ function Page ({ deps }) {
             h('li', null, 'Your API key (as the login header) and the model name.'),
             h('li', null, 'The assistant\'s instructions and the text of your question or analysis.'),
             h('li', null, 'The previous messages of this chat, including the answers, up to the last 20. "New chat" clears them.'),
-            h('li', null, 'The mod list, if used: names as shown in Vortex, load order, and whether a mod comes from the original Clear Sky page. No versions, no file paths, no mod files.'),
+            h('li', null, 'The mod list, if used: names as shown in Vortex, load order, and whether a mod comes from the original ' + GAME.short + ' page. No versions, no file paths, no mod files.'),
             h('li', null, 'The last 12 KB of vortex.log (debug lines left out; other games can still appear) and/or of the newest game logs (xray.log and the engine report), if used. Logs can contain file paths, mod names and your PC\'s settings. Only your Windows user name in paths is replaced; nothing else is removed.'),
             h('li', null, 'Separately, "Refresh models" sends only your API key to the same base URL to ask which models exist. No mod list, no logs, no chat.'),
             h('li', null, 'Technical data any web request carries, such as your IP address.')),
