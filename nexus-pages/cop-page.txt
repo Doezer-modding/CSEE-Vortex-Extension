@@ -1,0 +1,71 @@
+NAME
+S.T.A.L.K.E.R. Call of Prypiat - Enhanced Edition Vortex Extension
+
+SHORT DESCRIPTION
+Vortex support for S.T.A.L.K.E.R.: Call of Prypiat - Enhanced Edition. Installs gamedata and packed mods, shows where mods conflict, can merge .ltx changes, and warns about common setup problems.
+
+CATEGORY
+Modding Tools (Vortex extension)
+
+FILE
+StalkerCallOfPrypiatEE-Vortex-0.1.0.zip (version 0.1.0, main file)
+
+LONG DESCRIPTION (BBCode)
+[size=5][b]Mod S.T.A.L.K.E.R.: Call of Prypiat - Enhanced Edition with Vortex[/b][/size]
+
+This extension lets Vortex detect the Enhanced Edition (GOG or Steam) and manage its mods. It shares its code with the Clear Sky Enhanced Edition extension.
+
+[size=4][b]Installing mods[/b][/size]
+[list]
+[*]Strips whatever folder wraps gamedata or bin in a mod archive.
+[*]Places a bare configs, scripts or textures folder inside gamedata.
+[*]Installs packed .db and .xdb mods into patches.
+[*]Skips a mod's fsgame_cop.ltx when it only repeats the game's own.
+[*]Leaves FOMOD, multi-variant and unrecognised archives to Vortex's own installers.
+[*]Accepts downloads from the original Call of Pripyat Nexus page, with a warning that they may not work. A "Classic mod" column marks them.
+[/list]
+
+[size=4][b]Mod conflicts page[/b][/size]
+[list]
+[*]Lists what each mod adds, removes and edits compared with your game files: settings, functions, menu items and text entries.
+[*]Shows settings that several mods change to different values, with the original value, and lets you pick one.
+[*]Optional merging of .ltx files at deployment (off by default), so changes to different settings of the same file all apply.
+[*]Shows what a mod made for the original game changes itself and what it would undo from the Enhanced Edition. You do not need the original game installed.
+[*]With merging on, lets you keep the Enhanced Edition line or follow the mod, line by line.
+[*]Scripts and XML are not merged. Textures and sounds are not assessed.
+[/list]
+
+[size=4][b]Load Order tab[/b][/size]
+Drag enabled mods to choose which one wins a shared file.
+
+[size=4][b]Health checks[/b][/size]
+[list]
+[*]Warns when fsgame_cop.ltx does not load the gamedata folder, with a one-click fix.
+[*]Warns about files in gamedata that Vortex did not install, and lists them on an "Unmanaged files" page.
+[*]Warns when a ReShade preset is enabled but ReShade is not installed.
+[*]Opens the game's logs and saves from the Mods page.
+[/list]
+
+[size=4][b]Assistant (prototype)[/b][/size]
+Ask an AI model about crashes and mod conflicts with your own API key (Anthropic or OpenAI-compatible). It sends your mod list and, for some analyses, the end of the Vortex and game logs, only when you click, and shows the request first.
+
+[size=4][b]Installation[/b][/size]
+[list=1]
+[*]In Vortex, open Extensions.
+[*]Drop the ZIP on the drop area.
+[*]Restart Vortex.
+[/list]
+To install by hand, extract the ZIP to %APPDATA%\Vortex\plugins\stalker-cop-ee and restart Vortex.
+
+[size=4][b]Uninstallation[/b][/size]
+Remove the extension from the Extensions page in Vortex and restart. By hand, delete the folder %APPDATA%\Vortex\plugins\stalker-cop-ee and restart. Your mods and game files stay where they are.
+
+[size=4][b]Reporting a problem[/b][/size]
+Give your store (GOG or Steam), the mod's name and the layout of its archive.
+
+[size=4][b]Acknowledgements[/b][/size]
+Thanks to the Vortex team at Nexus Mods for the extension API and documentation, and to the S.T.A.L.K.E.R. modding community whose mods this extension is meant to serve. S.T.A.L.K.E.R. is by GSC Game World; the Enhanced Edition is published by GSC Game World / Fireshine Games.
+
+The banner was made with AI assistance from the game's official artwork. Game imagery belongs to its respective owners.
+
+Source code (MIT): https://github.com/Doezer-modding/CSEE-Vortex-Extension

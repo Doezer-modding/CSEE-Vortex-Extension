@@ -2,12 +2,18 @@ name: Publish to Nexus Mods
 
 # Run by hand from the Actions tab. One-time setup in the repository settings:
 #   secret   NEXUSMODS_API_KEY   from https://www.nexusmods.com/settings/api-keys
-#   variable NEXUS_FILE_ID   the file ID, shown under "Advanced" on the mod's Files tab
+#   variables NEXUS_FILE_ID (Clear Sky), NEXUS_FILE_ID_SOC, NEXUS_FILE_ID_COP: the file ID of each page
 # The action adds a new version to an existing file, so the mod page and its first
 # file have to be created by hand on Nexus Mods.
 
 on:
   workflow_dispatch:
+    inputs:
+      game:
+        description: Extension to publish
+        type: choice
+        options: [stalker-clear-sky-ee, stalker-soc-ee, stalker-cop-ee]
+        default: stalker-clear-sky-ee
 
 permissions:
   contents: read
@@ -27,11 +33,17 @@ jobs:
       - name: Pick the ZIP
         id: mod
         working-directory: stalker-clear-sky-ee
+        env:
+          GAME: ${{ inputs.game }}
         run: |
-          python tools/package.py
-          version=$(tr -d '\r\n' < VERSION)
-          zip="stalker-clear-sky-ee/dist/StalkerClearSkyEE-Vortex-$version.zip"
-          var=NEXUS_FILE_ID
+          python tools/package.py --game "$GAME"
+          version=$(tr -d '\r\n' < "../$GAME/VERSION")
+          case "$GAME" in
+            stalker-clear-sky-ee) name=StalkerClearSkyEE; var=NEXUS_FILE_ID ;;
+            stalker-soc-ee) name=StalkerShadowOfChornobylEE; var=NEXUS_FILE_ID_SOC ;;
+            stalker-cop-ee) name=StalkerCallOfPrypiatEE; var=NEXUS_FILE_ID_COP ;;
+          esac
+          zip="stalker-clear-sky-ee/dist/$name-Vortex-$version.zip"
           { echo "zip=$zip"; echo "version=$version"; echo "var=$var"; } >> "$GITHUB_OUTPUT"
 
       - name: Check the file ID is set
