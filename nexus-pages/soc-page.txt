@@ -8,7 +8,7 @@ CATEGORY
 Modding Tools (Vortex extension)
 
 FILE
-StalkerShadowOfChornobylEE-Vortex-0.1.0.zip (version 0.1.0, main file)
+StalkerShadowOfChornobylEE-Vortex-1.0.0.zip (version 1.0.0, main file)
 
 LONG DESCRIPTION (BBCode)
 [size=5][b]Mod S.T.A.L.K.E.R.: Shadow of Chornobyl - Enhanced Edition with Vortex[/b][/size]
