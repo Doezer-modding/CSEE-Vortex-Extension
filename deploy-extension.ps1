@@ -1,8 +1,11 @@
-# Copies the S.T.A.L.K.E.R. Clear Sky EE extension into Vortex
+# Copies one of the S.T.A.L.K.E.R. Enhanced Edition extensions into Vortex
+# .\deploy-extension.ps1 [-Game stalker-soc-ee | stalker-cop-ee]
+param([ValidateSet('stalker-clear-sky-ee', 'stalker-soc-ee', 'stalker-cop-ee')] [string]$Game = 'stalker-clear-sky-ee')
 $ErrorActionPreference = 'Stop'
 $source = Join-Path $PSScriptRoot 'stalker-clear-sky-ee'
-$destination = Join-Path $env:APPDATA 'Vortex\plugins\stalker-clear-sky-ee'
-$files = 'info.json', 'index.js', 'gameart.png' | ForEach-Object { Join-Path $source $_ }
+$own = Join-Path $PSScriptRoot $Game
+$destination = Join-Path $env:APPDATA "Vortex\plugins\$Game"
+$files = @(Join-Path $source 'index.js') + ('game.js', 'info.json', 'gameart.png' | ForEach-Object { Join-Path $own $_ })
 
 # Remove nothing if the source is incomplete
 foreach ($file in $files) {
@@ -13,5 +16,11 @@ if (Test-Path $destination) { Remove-Item -Path $destination -Recurse -Force }
 New-Item -ItemType Directory -Path $destination | Out-Null
 Copy-Item -Path $files -Destination $destination
 Copy-Item -Path (Join-Path $source 'lib') -Destination $destination -Recurse
+# the shared lib holds Clear Sky's data: the game's own replaces it, or there is none
+$data = Join-Path $own 'lib\classic-data.json.gz'
+if ($Game -ne 'stalker-clear-sky-ee') {
+    Remove-Item (Join-Path $destination 'lib\classic-data.json.gz') -ErrorAction SilentlyContinue
+    if (Test-Path $data) { Copy-Item $data (Join-Path $destination 'lib') }
+}
 
 Write-Host "Deployed to $destination. Restart Vortex."

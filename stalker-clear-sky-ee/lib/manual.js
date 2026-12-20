@@ -3,9 +3,9 @@ const path = require('path')
 const { mkdir, readFile, readdir, writeFile } = require('fs').promises
 const { log, util, Icon, MainPage } = require('vortex-api')
 
-const NOTIFICATION = 'stalker-cs-manual-files'
+const NOTIFICATION = `stalker-${require('../game').key}-manual-files`
 // Loose gamedata files the game ships with, and Vortex's own markers
-const STOCK_FILE = /^gamedata[\\/]textures[\\/]intro[\\/][^\\/]+\.mp4$|__folder_managed_by_vortex$|\.vortex_backup$/i
+const STOCK_FILE = /^gamedata[\\/]textures[\\/](intro|outro)[\\/][^\\/]+\.mp4$|__folder_managed_by_vortex$|\.vortex_backup$/i
 // shortcut: the page lists the first 500, add paging if anyone has more
 const LIMIT = 500
 
@@ -43,7 +43,7 @@ async function loadIgnored (gameId) {
   try {
     return new Set(JSON.parse(await readFile(ignoreFile(gameId), 'utf8')))
   } catch (err) {
-    if (err.code !== 'ENOENT') log('warn', 'Clear Sky ignored file list unreadable', err.message)
+    if (err.code !== 'ENOENT') log('warn', 'STALKER ignored file list unreadable', err.message)
     return new Set()
   }
 }
@@ -61,7 +61,7 @@ function Page ({ api, gameId }) {
   const game = () => api.getState().settings.gameMode.discovered[gameId].path
 
   const fail = err => {
-    log('warn', 'Clear Sky unmanaged files page failed', err.stack)
+    log('warn', 'STALKER unmanaged files page failed', err.stack)
     setError(err.message)
   }
   const refresh = () => {

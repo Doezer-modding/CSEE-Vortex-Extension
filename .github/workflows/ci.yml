@@ -36,8 +36,17 @@ jobs:
       - name: Assistant tests
         run: node tests/test_assistant.js
 
+      - name: Load order tests
+        run: node tests/test_loadorder.js
+
+      - name: Per-game tests
+        run: node tests/test_games.js
+
       - name: Package tests
         run: python -m unittest discover -s tests -q
 
       - name: Build the ZIP
-        run: python tools/package.py
+        run: |
+          python tools/package.py
+          python tools/package.py --game stalker-soc-ee
+          python tools/package.py --game stalker-cop-ee

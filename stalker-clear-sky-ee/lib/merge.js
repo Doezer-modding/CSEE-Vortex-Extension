@@ -25,7 +25,7 @@ function create (api, gameId, classicId) {
     try {
       settings = { ...settings, ...JSON.parse(await fsp.readFile(settingsFile(), 'utf8')) }
     } catch (err) {
-      if (err.code !== 'ENOENT') log('warn', 'Clear Sky merge settings unreadable', err.message)
+      if (err.code !== 'ENOENT') log('warn', 'STALKER merge settings unreadable', err.message)
     }
     return settings
   }
@@ -116,7 +116,7 @@ function create (api, gameId, classicId) {
       result = ltx.mergeInto(merged, original, mod, settings.choices[key], rules.skip, rules.drop)
     } catch (err) {
       // never block a deployment: behave as if the files were not merged
-      log('warn', 'Clear Sky merge failed, using the mod file as is', { file: key, error: err.message })
+      log('warn', 'STALKER merge failed, using the mod file as is', { file: key, error: err.message })
       result = mod
     }
     await fsp.writeFile(target, result, 'latin1')

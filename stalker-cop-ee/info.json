@@ -1,0 +1,8 @@
+{
+  "name": "S.T.A.L.K.E.R.: Call of Prypiat - Enhanced Edition",
+  "author": "Doezer",
+  "gameId": 7760,
+  "version": "0.1.0",
+  "type": "game",
+  "description": "Vortex Extension for S.T.A.L.K.E.R Call of Prypiat Enhanced Edition. Manages mods in the gamedata folder, supports zip and 7z archives."
+}

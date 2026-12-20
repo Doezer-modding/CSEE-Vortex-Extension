@@ -1,5 +1,6 @@
 // "Mod conflicts" page: settings that clash, and what each mod changes
 const React = require('react')
+const GAME = require('../game')
 const { actions, log, Icon, MainPage, Toggle } = require('vortex-api')
 const { analyze, assess, originals } = require('./conflicts')
 
@@ -111,14 +112,20 @@ function LinesPanel ({ files, settings, change }) {
     title
   }, label)
 
+  // one row of buttons that never wraps; Vortex's btn-group does wrap in a narrow cell
+  const buttons = (...children) => h('div', {
+    style: { display: 'flex', flexWrap: 'nowrap', justifyContent: 'flex-end', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }
+  }, ...children)
+  // long values (ragdoll lists) scroll inside their cell instead of stretching the row
+  const value = text => h('div', { style: { maxHeight: '4.5em', overflowY: 'auto', overflowWrap: 'anywhere' }, title: text }, text)
+
   // the lit button is what deployment will do
   const controls = (file, row) => {
     const follows = new Set(row.override ? [row.override === 'mod'] : row.own.map(i => i.follow))
     const target = [{ file, key: row.key }]
-    return h('div', { style: { whiteSpace: 'nowrap', textAlign: 'right' } },
-      h('div', { className: 'btn-group' },
-        pick('Keep EE', follows.size === 1 && follows.has(false), () => choose(target, 'ee')),
-        pick('Follow mod', follows.size === 1 && follows.has(true), () => choose(target, 'mod'))),
+    return buttons(
+      pick('Keep EE', follows.size === 1 && follows.has(false), () => choose(target, 'ee')),
+      pick('Follow mod', follows.size === 1 && follows.has(true), () => choose(target, 'mod')),
       row.override
         ? h('button', { className: 'btn btn-xs btn-link', onClick: () => choose(target), title: 'Back to the default' }, 'reset')
         : h('span', { style: { display: 'inline-block', width: 42, opacity: 0.5, fontSize: '85%' } }, follows.size > 1 ? 'mixed' : 'auto'))
@@ -132,18 +139,17 @@ function LinesPanel ({ files, settings, change }) {
     const all = rows.map(row => ({ file, key: row.key }))
     body.push(h('tr', { key: file, style: { background: 'rgba(127,127,127,0.18)' } },
       h('td', { colSpan: 3 }, h('b', null, file.replace(/^gamedata\//, '')), h('span', { style: { opacity: 0.6, marginLeft: 8 } }, `${rows.length} line(s)`)),
-      h('td', { style: { textAlign: 'right', whiteSpace: 'nowrap' } },
-        h('span', { style: { opacity: 0.6, marginRight: 6 } }, 'all:'),
-        h('div', { className: 'btn-group' },
-          pick('Keep EE', false, () => choose(all, 'ee')),
-          pick('Follow mod', false, () => choose(all, 'mod')),
-          pick('Default', false, () => choose(all))))))
+      h('td', null, buttons(
+        h('span', { style: { opacity: 0.6 } }, 'all:'),
+        pick('Keep EE', false, () => choose(all, 'ee')),
+        pick('Follow mod', false, () => choose(all, 'mod')),
+        pick('Default', false, () => choose(all))))))
     for (const row of rows.slice(0, left)) {
       body.push(h('tr', { key: file + row.key },
         h('td', { style: { fontFamily: 'monospace', overflowWrap: 'anywhere' } }, row.key,
           row.update ? h('span', { className: 'label label-warning', style: { marginLeft: 8 } }, 'game update?') : null),
-        h('td', { style: { overflowWrap: 'anywhere' } }, row.own[0].game ?? (row.own[0].kind === 'missing' ? '(present)' : '(not in the game)')),
-        h('td', null, row.own.map(i => h('div', { key: i.mod },
+        h('td', null, value(row.own[0].game ?? (row.own[0].kind === 'missing' ? '(present)' : '(not in the game)'))),
+        h('td', { style: { overflowWrap: 'anywhere' } }, row.own.map(i => h('div', { key: i.mod },
           h('b', null, describe(i)), h('span', { style: { opacity: 0.6, marginLeft: 6 } }, i.mod)))),
         h('td', { style: { verticalAlign: 'middle' } }, controls(file, row))))
     }
@@ -169,7 +175,8 @@ function LinesPanel ({ files, settings, change }) {
         filter('update', `Game update? ${updates}`),
         filter('changed', `Changed by you ${changed}`))),
     body.length
-      ? h('table', { className: 'table table-condensed', style: { marginBottom: 0 } },
+      ? h('table', { className: 'table table-condensed', style: { marginBottom: 0, width: '100%', tableLayout: 'fixed' } },
+        h('colgroup', null, ['18%', '40%', undefined, 250].map((width, i) => h('col', { key: i, style: { width } }))),
         h('thead', null, h('tr', null, ['Line', 'Enhanced Edition', 'What the mod does', ''].map(t => h('th', { key: t }, t)))),
         h('tbody', null, body))
       : h('p', null, 'Nothing matches.'),
@@ -190,7 +197,7 @@ function modRow (mod, open, toggle, setOrigin) {
       style: { display: 'flex', alignItems: 'center', padding: '8px 4px', cursor: 'pointer' } },
     h(Icon, { name: open ? 'showhide-down' : 'showhide-right' }),
     h('span', { style: { flex: 1, marginLeft: 8 } }, mod.name,
-      mod.classic ? h('span', { className: 'label label-info', style: { marginLeft: 8 } }, 'original Clear Sky') : null,
+      mod.classic ? h('span', { className: 'label label-info', style: { marginLeft: 8 } }, `original ${GAME.short}`) : null,
       note ? h('span', { className: 'label label-warning', style: { marginLeft: 8 } }, 'check you need it') : null),
     count(mod.added, 'adds', 'success'),
     count(mod.removed, 'removes', 'danger'),
@@ -202,7 +209,7 @@ function modRow (mod, open, toggle, setOrigin) {
         h('label', { style: { display: 'block', maxWidth: 320 } }, 'Made for',
           h('select', { className: 'form-control', value: mod.classic ? 'classic' : 'ee', onChange: e => setOrigin(mod, e.target.value) },
             h('option', { value: 'ee' }, 'Enhanced Edition'),
-            h('option', { value: 'classic' }, 'Original Clear Sky'))),
+            h('option', { value: 'classic' }, `Original ${GAME.short}`))),
         mod.files.map(f => h('div', { key: f.file },
           h('h5', null, f.file),
           lines('Original game content where Enhanced Edition differs (see Lines to keep or drop)', f.undone || [], 'warning'),
@@ -223,7 +230,7 @@ function Page ({ api, merger }) {
   const refresh = () => {
     setError(null)
     collect(merger).then(setData).catch(err => {
-      log('warn', 'Clear Sky conflict page failed', err.stack)
+      log('warn', 'STALKER conflict page failed', err.stack)
       setError(err.message)
     })
   }
@@ -344,7 +351,7 @@ function Page ({ api, merger }) {
     choosable.length
       ? panel('Lines to keep or drop',
         h('p', null, 'Lines a mod lacks, and values it only has because the original 2008 game had them. ' +
-          'Enhanced Edition mods are followed; for original Clear Sky mods Enhanced Edition is kept. ' +
+          'Enhanced Edition mods are followed; for original ' + GAME.short + ' mods Enhanced Edition is kept. ' +
           'Set what a mod is made for in its row below.'),
         settings.enabled ? null : h('div', { className: 'alert alert-warning' },
           'Merging is off: the winning mod\'s whole file is used, so nothing here applies.'),

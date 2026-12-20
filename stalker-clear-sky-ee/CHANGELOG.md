@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Fixed a `.ltx` merge that could stop the game from starting when a mod moves settings into new `#include` files.
+- Fixed the broken layout of "Lines to keep or drop".
+- New: **Load Order** tab. Drag mods to set which one wins a shared file.
+
 ## 1.1.1
 
 - Classic mods added from a file on disk are now marked as such.

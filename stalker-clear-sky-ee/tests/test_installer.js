@@ -25,6 +25,7 @@ extension.default({
   registerAction () {},
   registerTableAttribute () {}, registerTest () {},
   registerMerge () {},
+  registerLoadOrder () {},
   registerMainPage () {},
   registerGame () {},
   registerInstaller (id, priority, t, i) { test = t; install = i }

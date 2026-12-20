@@ -46,6 +46,8 @@ function follows (item, mod, override) {
   return !mod.classic && !item.update
 }
 
+const includes = text => (text.match(/^[ \t]*#include[^\r\n;]*/gm) || []).map(s => s.replace(/\s+/g, '').toLowerCase())
+
 // The choices a mod's .ltx file leaves open: values it only has because the original
 // game had them, and lines it lacks. `outdated`: the file is older than the game's data.
 function lineItems (original, text, facts, mod, outdated, overrides = {}) {
@@ -55,7 +57,15 @@ function lineItems (original, text, facts, mod, outdated, overrides = {}) {
   for (const [key, setting] of changes) {
     if (isLeftover(facts, key, setting)) items.push({ key, kind: 'value', value: setting.value })
   }
+  // a mod that adds an #include has moved lines there: putting the game's back would define
+  // the same sections twice, which the game does not load
+  const known = includes(original)
+  const moved = includes(text).some(line => !known.includes(line))
   for (const key of missing) {
+    if (moved && !overrides[key]) {
+      items.push({ key, kind: 'missing', update: false, moved })
+      continue
+    }
     const update = !mod.classic && outdated && !!facts?.added.has(hash(key))
     items.push({ key, kind: 'missing', update })
   }
@@ -64,7 +74,7 @@ function lineItems (original, text, facts, mod, outdated, overrides = {}) {
     game: inGame.get(item.key)?.value,
     mod: mod.name,
     classic: mod.classic,
-    follow: follows(item, mod, overrides[item.key])
+    follow: item.moved || follows(item, mod, overrides[item.key])
   }))
 }
 

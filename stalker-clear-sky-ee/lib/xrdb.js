@@ -85,7 +85,7 @@ function lzhuf (src) {
   return out
 }
 
-function readTable (fd) {
+function readTable (fd, unscramble = data => data) {
   const total = fs.fstatSync(fd).size
   for (let o = 0; o + 8 <= total;) {
     const h = Buffer.alloc(8)
@@ -94,7 +94,7 @@ function readTable (fd) {
     if ((id & 0x7fffffff) === 1) {
       const data = Buffer.alloc(len)
       fs.readSync(fd, data, 0, len, o + 8)
-      const table = id >>> 31 ? lzhuf(data) : data
+      const table = id >>> 31 ? lzhuf(unscramble(data)) : data
       const files = []
       for (let p = 0; p < table.length;) {
         const n = table.readUInt16LE(p)
@@ -110,10 +110,11 @@ function readTable (fd) {
 }
 
 // The game's own copy of each file, keyed by lowercase path such as gamedata/configs/system.ltx
-function openArchive (db) {
+// old: how to read the original Shadow of Chernobyl's archives, see tools/soc_archive.js
+function openArchive (db, old = {}) {
   const fd = fs.openSync(db, 'r')
   const entries = new Map()
-  for (const f of readTable(fd)) {
+  for (const f of readTable(fd, old.unscramble)) {
     if (f.size) entries.set('gamedata/' + f.name.replace(/\\/g, '/').toLowerCase(), f)
   }
   return {
@@ -123,8 +124,9 @@ function openArchive (db) {
       const f = entries.get(name)
       const raw = Buffer.alloc(f.packed)
       fs.readSync(fd, raw, 0, f.packed, f.offset)
-      if (f.size !== f.packed) throw new Error('Compressed file in configs.db is not supported: ' + name)
-      return raw
+      if (f.size === f.packed) return raw
+      if (!old.unpack) throw new Error('Compressed file in configs.db is not supported: ' + name)
+      return old.unpack(raw, f.size)
     },
     close: () => fs.closeSync(fd)
   }

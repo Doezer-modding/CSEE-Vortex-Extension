@@ -86,16 +86,25 @@ function conflicts (originalText, mods, skip = () => false) {
     .map(([key, owners]) => ({ key, original: original.get(key)?.value, owners }))
 }
 
-// Takes the lines holding these settings out of the text
-function remove (text, keys) {
+// Takes the lines holding these settings out of the text. A section that loses them, is left
+// empty and is not in `kept` loses its header too: the mod may define it in another file.
+function remove (text, keys, kept) {
   const eol = text.includes('\r\n') ? '\r\n' : '\n'
   let section = ''
-  return text.split(/\r?\n/).filter(raw => {
+  const emptied = new Set()
+  const filled = new Set()
+  const lines = text.split(/\r?\n/).filter(raw => {
     const content = code(raw)
     const head = content.match(HEADER)
     if (head) section = head[1].trim().toLowerCase()
     if (!content || head) return true
-    return !keys.has(`[${section}] ${content.split('=')[0].trim().toLowerCase()}`)
+    const drop = keys.has(`[${section}] ${content.split('=')[0].trim().toLowerCase()}`)
+    ;(drop ? emptied : filled).add(section)
+    return !drop
+  })
+  return lines.filter(raw => {
+    const name = code(raw).match(HEADER)?.[1].trim().toLowerCase()
+    return !(kept && emptied.has(name) && !filled.has(name) && !kept.has(name))
   }).join(eol)
 }
 
@@ -107,7 +116,9 @@ function mergeInto (mergedText, originalText, modText, choices = {}, skip = () =
     else if (choices[key] !== undefined) changes.set(key, { ...setting, value: choices[key] })
   }
   const applied = apply(mergedText, changes)
-  return drop.size ? remove(applied, drop) : applied
+  if (!drop.size) return applied
+  const headers = modText.split(/\r?\n/).map(line => code(line).match(HEADER)?.[1].trim().toLowerCase())
+  return remove(applied, drop, new Set(headers.filter(Boolean)))
 }
 
 module.exports = { parse, diff, apply, remove, conflicts, mergeInto, same }
