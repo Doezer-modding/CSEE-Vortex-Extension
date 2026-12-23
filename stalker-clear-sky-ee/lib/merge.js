@@ -2,7 +2,7 @@
 const path = require('path')
 const fsp = require('fs').promises
 const { log, selectors, util } = require('vortex-api')
-const { analyze, lineItems, mergeRules, olderThan, originals } = require('./conflicts')
+const { analyze, lineItems, mergeRules, olderThan, openChoices, originals } = require('./conflicts')
 const ltx = require('./ltx')
 const snapshot = require('./classic')
 
@@ -11,6 +11,8 @@ function create (api, gameId, classicId) {
   let plan = new Map()
   // mod folder -> mod, and the date of the game's data, as of that plan
   let byFolder = new Map()
+  // slash path -> the saved choices that still apply
+  let chosen = new Map()
   let dataTime
   const userDir = () => path.join(util.getVortexPath('userData'), gameId)
   const settingsFile = () => path.join(userDir(), 'merge-settings.json')
@@ -68,6 +70,7 @@ function create (api, gameId, classicId) {
     const mods = await enabledMods(profileId)
     if (mods === null) return
     plan = new Map()
+    chosen = new Map()
     // Vortex only clears its merged folder when there is something to merge, so
     // without this the last result stays deployed after its mods are disabled
     await fsp.rm(path.join(selectors.installPathForGame(api.getState(), gameId), '__merged'),
@@ -82,6 +85,7 @@ function create (api, gameId, classicId) {
         await fsp.mkdir(path.dirname(target), { recursive: true })
         await fsp.writeFile(target, archive.read(file.file))
         plan.set(file.file, file.rel)
+        chosen.set(file.file, openChoices(file.settings, settings.choices[file.file]))
       }
     } finally {
       archive.close()
@@ -113,7 +117,7 @@ function create (api, gameId, classicId) {
         .split(path.sep)[0].toLowerCase()
       const rules = mergeRules(lineItems(original, mod, classic?.(key),
         byFolder.get(folder) || { classic: false }, await olderThan(filePath, dataTime), settings.lines[key]))
-      result = ltx.mergeInto(merged, original, mod, settings.choices[key], rules.skip, rules.drop)
+      result = ltx.mergeInto(merged, original, mod, chosen.get(key), rules.skip, rules.drop)
     } catch (err) {
       // never block a deployment: behave as if the files were not merged
       log('warn', 'STALKER merge failed, using the mod file as is', { file: key, error: err.message })

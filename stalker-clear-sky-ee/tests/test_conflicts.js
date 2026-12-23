@@ -17,6 +17,17 @@ assert.strictEqual(ltx.mergeInto(ltx.mergeInto(original, original, heavy), origi
   '[actor]\r\nweight = 180 ; kg\r\nwalk = 2\r\n[bag]\r\nsize = 50\r\nextra = yes\r\n')
 assert.ok(ltx.mergeInto(original, original, cheat, { '[actor] weight': '180' }).includes('weight = 180'))
 
+// a saved choice counts only while the setting clashes and a mod or the original offers the value
+{
+  const { openChoices } = require('../lib/conflicts')
+  const clash = ltx.conflicts(original, [{ name: 'a', text: heavy }, { name: 'c', text: cheat }])
+  assert.deepStrictEqual(openChoices(clash, { '[actor] weight': '180' }), { '[actor] weight': '180' })
+  assert.deepStrictEqual(openChoices(clash, { '[actor] weight': '60' }), { '[actor] weight': '60' })
+  // from a mod since removed, or for a setting no longer in dispute
+  assert.deepStrictEqual(openChoices(clash, { '[actor] weight': '999', '[actor] walk': '2' }), {})
+  assert.deepStrictEqual(openChoices(clash, undefined), {})
+}
+
 // the page renders its data without Vortex, with a stand-in for React
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-conflicts-'))
 let state = []
