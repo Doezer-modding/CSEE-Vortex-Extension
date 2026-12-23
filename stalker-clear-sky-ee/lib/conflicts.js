@@ -119,6 +119,18 @@ async function analyze (mods, archive, classic, { gameTime, lines = {} } = {}) {
   return files.sort((a, b) => a.file.localeCompare(b.file))
 }
 
+// Saved choices still on offer: the setting still clashes and the value is the original or one
+// a mod has now. A choice left by a removed or updated mod would otherwise override the others.
+function openChoices (settings, choices = {}) {
+  const open = {}
+  for (const { key, original, owners } of settings) {
+    const value = choices[key]
+    if (value === undefined) continue
+    if ([original, ...owners.map(o => o.value)].some(v => v !== undefined && ltx.same(v, value))) open[key] = value
+  }
+  return open
+}
+
 const textLines = t => new Set(t.split(/\r?\n/).map(l => l.replace(/\s+/g, '')).filter(Boolean))
 
 // What the original game had in this file that Enhanced Edition's copy does not, and the reverse
@@ -243,4 +255,4 @@ async function assess (mod, archive, classic) {
   return { files, added: total('added'), existing: total('existing'), removed: total('removed'), edited: total('edited'), undone: total('undone') }
 }
 
-module.exports = { analyze, assess, facts, fileOwners, follows, lineItems, mergeRules, olderThan, originals, walk }
+module.exports = { analyze, assess, facts, fileOwners, follows, lineItems, mergeRules, olderThan, originals, walk, openChoices }
