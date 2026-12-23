@@ -2,7 +2,7 @@
   "name": "S.T.A.L.K.E.R.: Shadow of Chornobyl - Enhanced Edition",
   "author": "Doezer",
   "gameId": 7757,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "game",
   "description": "Vortex Extension for S.T.A.L.K.E.R Shadow of Chornobyl Enhanced Edition. Manages mods in the gamedata folder, supports zip and 7z archives."
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- A saved merge choice now counts only while the setting still clashes and a mod, or the original game, still has that value. Choices left by a removed or updated mod no longer override your other mods.
+
 ## 1.0.0
 
 - First stable release, tested in Vortex.
