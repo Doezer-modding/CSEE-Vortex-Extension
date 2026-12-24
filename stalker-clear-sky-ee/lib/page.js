@@ -327,11 +327,11 @@ function Page ({ api, merger }) {
   return frame(
     merged.length
       ? panel(settings.enabled || settings.scripts ? 'Merged mods' : 'Mods sharing files',
-        h('p', null, (merger.hidden
-          ? 'Vortex\'s own conflict warnings are hidden for .ltx files. '
+        h('p', null, (merger.hidden || merger.hiddenScripts
+          ? `Vortex's own conflict warnings are hidden for ${[merger.hidden && '.ltx', merger.hiddenScripts && '.script'].filter(Boolean).join(' and ')} files. `
           : 'Vortex lists these as file conflicts because it compares file names only. ') +
           (settings.enabled || settings.scripts ? 'Merged files keep the changes of every mod listed, once deployed.' : '')),
-        settings.enabled !== merger.hidden
+        settings.enabled !== merger.hidden || !!settings.scripts !== !!merger.hiddenScripts
           ? h('div', { className: 'alert alert-warning' }, 'Restart Vortex so its conflict warnings match the merge setting.')
           : null,
         table(['Mods', 'Shared files', 'Result'], merged))

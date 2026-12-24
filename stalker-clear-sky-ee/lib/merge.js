@@ -137,13 +137,16 @@ function create (api, gameId, classicId) {
 
   // Vortex reads its conflict ignore list once, so this is the setting as it was at startup
   let hidden = false
+  let hiddenScripts = false
   try {
-    hidden = JSON.parse(require('fs').readFileSync(settingsFile(), 'utf8')).enabled === true
+    const saved = JSON.parse(require('fs').readFileSync(settingsFile(), 'utf8'))
+    hidden = saved.enabled === true
+    hiddenScripts = saved.scripts === true
   } catch (err) {
     // no settings saved yet: keep Vortex's warnings
   }
 
-  return { gameId, hidden, prepare, test, merge, load, save, enabledMods, gameDir, gameTime, classic, get settings () { return settings } }
+  return { gameId, hidden, hiddenScripts, prepare, test, merge, load, save, enabledMods, gameDir, gameTime, classic, get settings () { return settings } }
 }
 
 module.exports = { create }

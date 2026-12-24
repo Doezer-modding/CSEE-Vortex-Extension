@@ -52,8 +52,8 @@ the same value differently, mod order decides unless you pick a value. XML is no
 file is compared line by line with the game's own copy and the changes of every mod are combined, in mod
 order. Two mods adding lines at the same place both apply, and a change several mods make applies once.
 When two mods change the same lines, or the game has no copy of the file, it is not merged: the page lists
-it with the mods involved and Vortex's mod order decides as before. Vortex still lists these files as
-conflicts.
+it with the mods involved and Vortex's mod order decides as before. While this switch is on, Vortex's own
+conflict warnings are hidden for .script files too (restart Vortex after changing it).
 The assessment lists what each mod adds, removes and edits: settings, functions, menu items and text
 entries, compared with your game files. It does not run the game or judge changes inside existing code,
 and does not look at textures, sounds or other media.

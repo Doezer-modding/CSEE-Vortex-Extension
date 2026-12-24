@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- While .script merging is on, Vortex's own conflict warnings are hidden for .script files, as they are for .ltx files. Restart Vortex after changing the switch.
+
 ## 1.3.0
 
 - New, off by default: **Merge .script files when deploying** on the Mod conflicts page. Mods that each add their own lines to the same script (such as two hooks in `actor_menu.script`) now both apply, merged line by line against the game's own copy. A change several mods make is applied once. When two mods change the same lines, or the game has no copy of the file, the file is not merged: the page names it and the mods, and mod order decides as before.
