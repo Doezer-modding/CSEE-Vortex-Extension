@@ -1,7 +1,9 @@
 // What the enabled mods do to the game's files, and the merge that happens at deploy
 const path = require('path')
-const fsp = require('fs').promises
+const fs = require('fs')
+const fsp = fs.promises
 const { openArchive } = require('./xrdb')
+const GAME = require('../game')
 const ltx = require('./ltx')
 const { hash, isLeftover, settingId } = require('./classic')
 
@@ -19,8 +21,21 @@ async function walk (root, dir = '') {
   return found
 }
 
+// Adds the game's fsgame file, which sits next to the executable rather than in configs.db.
+// Once a mod has replaced it, Vortex keeps the game's copy as .vortex_backup.
+function withFsgame (archive, gameDir) {
+  const name = GAME.fsgame.toLowerCase()
+  const file = path.join(gameDir, GAME.fsgame)
+  const own = [file + '.vortex_backup', file].find(f => fs.existsSync(f))
+  return {
+    ...archive,
+    has: key => (key === name && !!own) || archive.has(key),
+    read: key => key === name ? fs.readFileSync(own) : archive.read(key)
+  }
+}
+
 function originals (gameDir) {
-  return openArchive(path.join(gameDir, 'resources', 'configs.db'))
+  return withFsgame(openArchive(path.join(gameDir, 'resources', 'configs.db')), gameDir)
 }
 
 // slash path -> [{ mod, full, rel }], in the order of `mods` (load order)
@@ -255,4 +270,4 @@ async function assess (mod, archive, classic) {
   return { files, added: total('added'), existing: total('existing'), removed: total('removed'), edited: total('edited'), undone: total('undone') }
 }
 
-module.exports = { analyze, assess, facts, fileOwners, follows, lineItems, mergeRules, olderThan, originals, walk, openChoices }
+module.exports = { analyze, assess, facts, fileOwners, follows, lineItems, mergeRules, olderThan, originals, walk, openChoices, withFsgame }

@@ -135,6 +135,27 @@ const rules = mergeRules(lineItems(enhanced, without, classic('gamedata/a.ltx'),
 assert.strictEqual(ltx.mergeInto(enhanced, enhanced, without, {}, rules.skip, rules.drop),
   '[s]\nkept = 1\nmine = 9\nboth = 7\n')
 
+// fsgame sits next to the executable: Vortex's backup of the game's copy is its original
+const fsgameDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-fsgame-'))
+const stockFsgame = '$game_data$ = true| true| $fs_root$| gamedata\\\r\n$logs$ = true| false| $app_data_root$| logs\\\r\n'
+const fsgameMods = { a: stockFsgame.replace('logs\\', 'mylogs\\'), b: stockFsgame + '$extra$ = false| false| $fs_root$\r\n' }
+fs.mkdirSync(path.join(fsgameDir, 'game'))
+fs.writeFileSync(path.join(fsgameDir, 'game', 'fsgame_cs.ltx'), 'deployed by a mod')
+fs.writeFileSync(path.join(fsgameDir, 'game', 'fsgame_cs.ltx.vortex_backup'), stockFsgame)
+for (const [name, text] of Object.entries(fsgameMods)) {
+  fs.mkdirSync(path.join(fsgameDir, name))
+  fs.writeFileSync(path.join(fsgameDir, name, 'fsgame_cs.ltx'), text)
+}
+const withGame = require('../lib/conflicts').withFsgame({ has: () => false }, path.join(fsgameDir, 'game'))
+analyze(Object.keys(fsgameMods).map(name => ({ name, dir: path.join(fsgameDir, name) })), withGame).then(files => {
+  assert.deepStrictEqual(files.map(f => [f.file, f.mergeable, f.merge]), [['fsgame_cs.ltx', true, true]])
+  const base = withGame.read('fsgame_cs.ltx').toString('latin1')
+  assert.strictEqual(base, stockFsgame)
+  const merged = Object.values(fsgameMods).reduce((text, mod) => ltx.mergeInto(text, base, mod), base)
+  assert.ok(merged.includes('mylogs\\') && merged.includes('$extra$ = false| false| $fs_root$'), merged)
+  fs.rmSync(fsgameDir, { recursive: true, force: true })
+})
+
 stale.then(() => require('../lib/conflicts').assess({ dir: tmp }, { has: () => true, read: () => Buffer.from(game) })).then(result => {
   assert.deepStrictEqual(result.files[0].removed, ['main > store', 'mods'])
   assert.strictEqual(result.added, 0)
