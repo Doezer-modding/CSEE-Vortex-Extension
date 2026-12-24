@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.2
 
 - With merging on, `fsgame_cs.ltx` is now merged like the other `.ltx` files. Before, two mods shipping it hid the conflict and one silently replaced the other.
 

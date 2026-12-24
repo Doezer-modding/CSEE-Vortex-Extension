@@ -49,6 +49,14 @@ async function main () {
 
     const facts = require(path.join(stage, 'lib', 'classic.js')).load()
     assert.ok(facts(`gamedata/${config}/system.ltx`), `${folder}: no original-game data for system.ltx`)
+
+    // each game merges its own fsgame file
+    const fsgame = require(path.join(stage, 'game.js')).fsgame
+    const gameDir = path.join(tmp, folder + '-game')
+    fs.mkdirSync(gameDir)
+    fs.writeFileSync(path.join(gameDir, fsgame), '$game_data$ = true| true| $fs_root$| gamedata\\\r\n')
+    const originals = require(path.join(stage, 'lib', 'conflicts.js')).withFsgame({ has: () => false }, gameDir)
+    assert.ok(originals.has(fsgame.toLowerCase()) && !originals.has('fsgame_other.ltx'), folder)
   }
   // Vortex loads all three together: no id may be shared
   assert.strictEqual(new Set(ids).size, ids.length, ids.join())
