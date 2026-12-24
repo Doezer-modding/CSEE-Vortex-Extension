@@ -46,7 +46,7 @@ async function collect (merger) {
   const { classic } = merger
   try {
     const files = await analyze(mods, archive, classic,
-      { gameTime: await merger.gameTime?.(), lines: merger.settings.lines })
+      { gameTime: await merger.gameTime?.(), lines: merger.settings.lines, scripts: merger.settings.scripts })
     const assessments = []
     for (const mod of mods) {
       const result = await assess(mod, archive, classic)
@@ -305,26 +305,32 @@ function Page ({ api, merger }) {
   const groups = new Map()
   for (const file of mergeable) {
     const key = file.mods.join('\n')
-    const group = groups.get(key) || { mods: file.mods, files: [], clashes: 0 }
+    const group = groups.get(key) || { mods: file.mods, files: [], clashes: 0, ltx: false }
     group.files.push(file.file.split('/').pop())
     group.clashes += file.settings.length
+    // a .script file is only listed here while its merge is on
+    group.ltx = group.ltx || !file.file.endsWith('.script')
     groups.set(key, group)
   }
-  const merged = [...groups.values()].map(g => [
-    h('b', null, g.mods.join('  +  ')),
-    h('span', null, `${g.files.length} file(s): `, h('span', { style: { opacity: 0.7 } }, g.files.join(', '))),
-    h('span', { className: `label label-${!settings.enabled ? 'danger' : g.clashes ? 'warning' : 'success'}` },
-      !settings.enabled ? 'not merged, one mod wins'
-        : g.clashes ? `merged, ${g.clashes} to choose` : 'merged')
-  ])
+  const merged = [...groups.values()].map(g => {
+    const on = settings.enabled || !g.ltx
+    return [
+      h('b', null, g.mods.join('  +  ')),
+      h('span', null, `${g.files.length} file(s): `, h('span', { style: { opacity: 0.7 } }, g.files.join(', '))),
+      h('span', { className: `label label-${!on ? 'danger' : g.clashes ? 'warning' : 'success'}` },
+        !on ? 'not merged, one mod wins'
+          : g.clashes ? `merged, ${g.clashes} to choose` : 'merged')
+    ]
+  })
+  const why = f => f.overlap ? `${f.overlap} changes lines another mod changes: not merged` : ''
 
   return frame(
     merged.length
-      ? panel(settings.enabled ? 'Merged mods' : 'Mods sharing files',
+      ? panel(settings.enabled || settings.scripts ? 'Merged mods' : 'Mods sharing files',
         h('p', null, (merger.hidden
           ? 'Vortex\'s own conflict warnings are hidden for .ltx files. '
           : 'Vortex lists these as file conflicts because it compares file names only. ') +
-          (settings.enabled ? 'Merged files keep the changes of every mod listed, once deployed.' : '')),
+          (settings.enabled || settings.scripts ? 'Merged files keep the changes of every mod listed, once deployed.' : '')),
         settings.enabled !== merger.hidden
           ? h('div', { className: 'alert alert-warning' }, 'Restart Vortex so its conflict warnings match the merge setting.')
           : null,
@@ -336,6 +342,11 @@ function Page ({ api, merger }) {
           checked: settings.enabled,
           onToggle: on => change(current => { current.enabled = on })
         }, 'Merge .ltx files when deploying')),
+      h('div', { style: { display: 'flex', alignItems: 'center', marginBottom: 8 } },
+        h(Toggle, {
+          checked: settings.scripts === true,
+          onToggle: on => change(current => { current.scripts = on }, true)
+        }, 'Merge .script files when deploying (line by line, against the game\'s own copy)')),
       h('div', { className: settings.enabled ? 'alert alert-info' : 'alert alert-warning' },
         `${mergeable.length} file(s) are changed by several mods. ` +
         (settings.enabled
@@ -346,7 +357,7 @@ function Page ({ api, merger }) {
         : h('p', null, 'No setting is set to different values, so there is nothing for you to choose.'),
       whole.length
         ? h('div', null, h('h4', null, 'Cannot be merged (mod order decides the whole file)'),
-          table(['File', 'Mods'], whole.map(f => [f.file, f.mods.join(', ')])))
+          table(['File', 'Mods', ''], whole.map(f => [f.file, f.mods.join(', '), why(f)])))
         : null),
     choosable.length
       ? panel('Lines to keep or drop',

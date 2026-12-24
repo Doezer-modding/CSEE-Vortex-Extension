@@ -9,7 +9,7 @@ Lets Vortex detect the game and install its mods.
 [*]Places a bare configs, scripts or textures folder inside gamedata.[/*]
 [*]Installs packed .db and .xdb mods into patches.[/*]
 [*]Skips an fsgame_cs.ltx that only repeats the game's own.[/*]
-[*]Warns when several mods edit the same .ltx or .script file.[/*]
+[*]Warns when several mods edit the same .ltx or .script file, and can merge them when deploying (opt-in).[/*]
 [*]Accepts mods from the original Clear Sky Nexus page, with a warning.[/*]
 [*]Warns about files in gamedata that Vortex did not install.[/*]
 [*]Opens the game's logs and saves from the Mods page.[/*]

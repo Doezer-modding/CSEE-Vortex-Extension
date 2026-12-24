@@ -9,8 +9,8 @@ Lets Vortex detect the game and install its mods.
 - Places a bare `configs`, `scripts`, `textures`, etc. inside `gamedata`.
 - Installs packed `.db`/`.xdb` mods into `patches` (not yet confirmed in-game).
 - Skips a mod's `fsgame_cs.ltx` when it only repeats the game's own.
-- Warns after deployment when mods edit the same `.ltx` or `.script` file. It
-  does not merge them; no dedicated merge tool was found for this game.
+- Warns after deployment when mods edit the same `.ltx` or `.script` file, and can merge them
+  (see Mod conflicts page).
 - Accepts mods from the original Clear Sky Nexus page, with a warning.
 - Warns about files in `gamedata` that Vortex did not install.
 - Opens the game's logs and saves from the Mods page.
@@ -46,8 +46,14 @@ Lists files in gamedata that Vortex did not install. Ignore them to silence the 
 Open "Mod conflicts" in the game's menu. "Merge .ltx files when deploying" is off by default.
 While it is on, Vortex's own conflict warnings are hidden for .ltx files (restart Vortex after changing it).
 With it on, mods that change different settings of the same file both apply; where two mods set
-the same value differently, mod order decides unless you pick a value. Scripts and XML are not merged.
+the same value differently, mod order decides unless you pick a value. XML is not merged.
 `fsgame_cs.ltx` is merged too, against the game's own copy.
+"Merge .script files when deploying" is a separate switch, off by default. With it on, each mod's `.script`
+file is compared line by line with the game's own copy and the changes of every mod are combined, in mod
+order. Two mods adding lines at the same place both apply, and a change several mods make applies once.
+When two mods change the same lines, or the game has no copy of the file, it is not merged: the page lists
+it with the mods involved and Vortex's mod order decides as before. Vortex still lists these files as
+conflicts.
 The assessment lists what each mod adds, removes and edits: settings, functions, menu items and text
 entries, compared with your game files. It does not run the game or judge changes inside existing code,
 and does not look at textures, sounds or other media.

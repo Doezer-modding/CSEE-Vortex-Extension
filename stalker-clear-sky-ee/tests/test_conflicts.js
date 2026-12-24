@@ -52,12 +52,13 @@ Module._load = (name, ...rest) => name === 'react' ? React
 }
 const Page = require('../lib/page')
 const data = {
-  files: [{ file: 'f.ltx', mergeable: true, mods: ['a', 'c'], settings: [{ key: '[actor] weight', original: '60', owners: [{ mod: 'a', value: '180' }, { mod: 'c', value: '1000' }] }] }],
+  files: [{ file: 'f.ltx', mergeable: true, mods: ['a', 'c'], settings: [{ key: '[actor] weight', original: '60', owners: [{ mod: 'a', value: '180' }, { mod: 'c', value: '1000' }] }] },
+    { file: 'gamedata/scripts/s.script', mergeable: false, mods: ['a', 'c'], overlap: 'c', settings: [], items: [] }],
   assessments: [{ name: 'a', classic: true, added: 0, existing: 0, removed: 1, edited: 0, files: [{ file: 'f.ltx', added: [], existing: [], removed: ['x'], edited: [] }] }]
 }
 state = [data, null, 0, false, { a: true }]
 const text = JSON.stringify(Page({ api: {}, merger: { settings: { enabled: true, choices: {} } } }))
-for (const expected of ['[actor] weight', 'Mod order: 1000 (c)', 'Original: 60', 'Merged mods', 'a  +  c', 'merged, 1 to choose', 'original Clear Sky', 'removes 1', 'Adds nothing your game', 'Deploy mods']) {
+for (const expected of ['[actor] weight', 'Mod order: 1000 (c)', 'Original: 60', 'Merged mods', 'a  +  c', 'merged, 1 to choose', 'original Clear Sky', 'removes 1', 'Adds nothing your game', 'Deploy mods', 'Merge .script files', 'c changes lines another mod changes: not merged']) {
   assert.ok(text.includes(expected), expected)
 }
 // every line is listed without opening anything, with what deployment will do lit
@@ -155,6 +156,69 @@ analyze(Object.keys(fsgameMods).map(name => ({ name, dir: path.join(fsgameDir, n
   assert.ok(merged.includes('mylogs\\') && merged.includes('$extra$ = false| false| $fs_root$'), merged)
   fs.rmSync(fsgameDir, { recursive: true, force: true })
 })
+
+// .script files: line-based three-way merge against the game's copy, only when turned on
+{
+  const script = require('../lib/script')
+  const vanilla = 'local last_mode = 0\r\n\r\nfunction actor_menu_mode(mode)\r\n\tif(mode==0) then\r\n\t\tclosed()\r\n\tend\r\nend\r\n\r\nfunction other()\r\n\treturn 1\r\nend\r\n'
+  const hook = name => `\tif mode < 10 then ${name}.menu_mode(mode) end\r\n`
+  const after = added => vanilla.replace('function actor_menu_mode(mode)\r\n', m => m + added)
+  const kit = after(hook('unload_all'))
+  const probe = after(hook('artifact_belt_probe'))
+  const count = (text, s) => text.split(s).length - 1
+
+  // independent hooks at the same place both apply, once each, in deployment order, with CRLF kept
+  const both = script.mergeAll(vanilla, [kit, probe]).text
+  assert.strictEqual(count(both, 'unload_all.menu_mode'), 1)
+  assert.strictEqual(count(both, 'artifact_belt_probe.menu_mode'), 1)
+  assert.ok(both.indexOf('unload_all') < both.indexOf('artifact_belt_probe'))
+  assert.ok(!/[^\r]\n/.test(both), 'line endings kept')
+  // the same, one call per mod as Vortex deploys
+  assert.strictEqual(script.mergeInto(script.mergeInto(vanilla, vanilla, kit), vanilla, probe), both)
+  // a mod that also ships the other's hook does not add it twice
+  const bundled = after(hook('artifact_belt_probe') + hook('unload_all'))
+  const once = script.mergeAll(vanilla, [kit, bundled]).text
+  assert.strictEqual(count(once, 'unload_all.menu_mode'), 1)
+  assert.strictEqual(count(once, 'artifact_belt_probe.menu_mode'), 1)
+  // changes in different parts of the file
+  const far = vanilla.replace('return 1', 'return 2')
+  const apart = script.mergeAll(vanilla, [kit, far]).text
+  assert.ok(apart.includes('unload_all') && apart.includes('return 2'))
+  // identical edits apply once
+  assert.strictEqual(script.mergeAll(vanilla, [far, far, kit]).text, script.mergeAll(vanilla, [far, kit]).text)
+  // two mods changing the same line are not guessed
+  const edit1 = vanilla.replace('closed()', 'closed(1)')
+  const edit2 = vanilla.replace('closed()', 'closed(2)')
+  assert.deepStrictEqual(script.mergeAll(vanilla, [kit, edit1, edit2]), { conflict: 2 })
+  assert.strictEqual(script.mergeInto(edit1, vanilla, edit2), null)
+
+  const key = 'gamedata/scripts/actor_menu.script'
+  const roots = ['kit', 'probe', 'a', 'b'].map(name => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `cs-script-${name}-`))
+    fs.mkdirSync(path.join(dir, 'gamedata', 'scripts'), { recursive: true })
+    const text = { kit, probe, a: edit1, b: edit2 }[name]
+    fs.writeFileSync(path.join(dir, 'gamedata', 'scripts', 'actor_menu.script'), text, 'latin1')
+    return { name, dir }
+  })
+  const [kitMod, probeMod, aMod, bMod] = roots
+  const game = { has: file => file === key, read: () => Buffer.from(vanilla, 'latin1') }
+  const shape = files => files.map(f => [f.file, f.mergeable, f.merge, f.overlap])
+  Promise.all([
+    analyze([kitMod, probeMod], game, null, { scripts: true }),
+    analyze([kitMod, aMod, bMod], game, null, { scripts: true }),
+    // without the game's copy there is nothing to merge against
+    analyze([kitMod, probeMod], { has: () => false }, null, { scripts: true }),
+    // turned off: reported as before, never merged
+    analyze([kitMod, probeMod], game, null)
+  ]).then(([merged, overlap, missing, off]) => {
+    assert.deepStrictEqual(shape(merged), [[key, true, true, undefined]])
+    assert.deepStrictEqual(shape(overlap), [[key, false, false, 'b']])
+    assert.deepStrictEqual(overlap[0].mods, ['kit', 'a', 'b'])
+    assert.deepStrictEqual(shape(missing), [[key, false, false, undefined]])
+    assert.deepStrictEqual(shape(off), [[key, false, false, undefined]])
+    roots.forEach(r => fs.rmSync(r.dir, { recursive: true, force: true }))
+  })
+}
 
 stale.then(() => require('../lib/conflicts').assess({ dir: tmp }, { has: () => true, read: () => Buffer.from(game) })).then(result => {
   assert.deepStrictEqual(result.files[0].removed, ['main > store', 'mods'])
