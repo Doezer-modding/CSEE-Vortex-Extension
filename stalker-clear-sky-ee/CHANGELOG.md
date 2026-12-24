@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3
+
+- Fixed: after disabling the mods whose `fsgame_cs.ltx` was merged, the game's own copy was not put back and Vortex reported it missing. It is now restored after each deployment and when Vortex starts.
+
 ## 1.2.2
 
 - With merging on, `fsgame_cs.ltx` is now merged like the other `.ltx` files. Before, two mods shipping it hid the conflict and one silently replaced the other.
