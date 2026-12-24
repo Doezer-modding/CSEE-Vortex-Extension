@@ -1,6 +1,6 @@
 // Vortex extension for the S.T.A.L.K.E.R. Enhanced Editions
 const path = require('path')
-const { copyFile, readFile, writeFile } = require('fs').promises
+const { copyFile, readFile, rename, stat, writeFile } = require('fs').promises
 const { fs, log, selectors, util } = require('vortex-api')
 const merging = require('./lib/merge')
 const { fromClassic } = require('./lib/classic')
@@ -90,6 +90,10 @@ function main (context) {
   context.once(() => {
     // the column reads the "Made for" choices
     merger.load()
+    const game = context.api.getState().settings.gameMode.discovered[GAME_ID]?.path
+    if (game) {
+      restoreFsgame(game).catch(err => log('warn', `${GAME.short}: could not restore ${FSGAME}`, err.message))
+    }
     context.api.onAsync('will-deploy', profileId => merger.prepare(profileId)
       .catch(err => context.api.showErrorNotification(`${GAME.short}: files will not be merged`, err)))
     context.api.onAsync('did-deploy', (profileId, deployment) =>
@@ -293,6 +297,16 @@ async function enableGameData (file) {
     : GAME_DATA_LINE + '\r\n' + text, 'latin1')
 }
 
+// When a merged fsgame is no longer deployed, Vortex deletes it without putting
+// the game's own copy back from .vortex_backup, so the game has none left
+async function restoreFsgame (game) {
+  const file = path.join(game, FSGAME)
+  const exists = f => stat(f).then(() => true, () => false)
+  if (await exists(file) || !await exists(file + '.vortex_backup')) return
+  await rename(file + '.vortex_backup', file)
+  log('info', `${GAME.short}: restored the game's ${FSGAME}`)
+}
+
 // Health check: undefined when fine, otherwise a Vortex test result with a fix
 async function checkGameData (api) {
   const state = api.getState()
@@ -364,6 +378,7 @@ async function checkDeployment (api, profileId, deployment, merging = false, ori
 
   const game = state.settings.gameMode.discovered[GAME_ID]?.path
   if (game) {
+    await restoreFsgame(game)
     const fsgame = await readFile(path.join(game, FSGAME), 'latin1').catch(() => null)
     warn(api, `stalker-${GAME.key}-gamedata-off`, fsgame !== null && !isGameDataEnabled(fsgame),
       'The game is not reading the gamedata folder', 'gamedata is disabled',

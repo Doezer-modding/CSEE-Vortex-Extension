@@ -101,7 +101,9 @@ async function run () {
     write('game/gamedata/' + file, '')
   }
   write('one/preset.ini', 'Techniques=Curves@Curves.fx')
-  write('game/fsgame_cs.ltx', '$game_data$ = true| false| $fs_root$| gamedata\\\r\nb = 1')
+  // Vortex dropped the merged fsgame without restoring the game's copy: put it back
+  fs.rmSync(path.join(tmp, 'game/fsgame_cs.ltx'))
+  write('game/fsgame_cs.ltx.vortex_backup', '$game_data$ = true| false| $fs_root$| gamedata\\\r\nb = 1')
   await extension.checkDeployment(api, 'p', { '': [{ relPath: p('gamedata/configs/Deployed.ltx') }] })
   assert.deepStrictEqual(shown, {
     'stalker-cs-classic-mods': '1 mod(s) made for the original Clear Sky',
