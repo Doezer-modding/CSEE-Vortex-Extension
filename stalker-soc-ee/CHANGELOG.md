@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- New, off by default: **Merge .script files when deploying** on the Mod conflicts page. Mods that each add their own lines to the same script now both apply, merged line by line against the game's own copy. A change several mods make is applied once. When two mods change the same lines, or the game has no copy of the file, the file is not merged: the page names it and the mods, and mod order decides as before.
+- While .script merging is on, Vortex's own conflict warnings are hidden for .script files, as they are for .ltx files. Restart Vortex after changing the switch.
+
 ## 1.0.3
 
 - Fixed: after disabling the mods whose `fsgame_soc.ltx` was merged, the game's own copy was not put back and Vortex reported it missing. It is now restored after each deployment and when Vortex starts.

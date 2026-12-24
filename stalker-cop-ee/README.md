@@ -1,7 +1,7 @@
 # S.T.A.L.K.E.R.: Call of Prypiat - Enhanced Edition with Vortex
 
 Detects the game (GOG or Steam), installs `gamedata` and packed (`.db`/`.xdb`) mods, shows where mods conflict,
-can merge `.ltx` changes, and warns when `fsgame_cop.ltx` does not load the `gamedata` folder.
+can merge `.ltx` and `.script` changes, and warns when `fsgame_cop.ltx` does not load the `gamedata` folder.
 
 It shares its code with the [Clear Sky Enhanced Edition extension](../stalker-clear-sky-ee/README.md).
 Build it from the repository root:
