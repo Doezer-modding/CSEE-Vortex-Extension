@@ -70,12 +70,18 @@ const lines = JSON.stringify(Page.LinesPanel({
 for (const expected of ['configs/a.ltx', '[s] new', 'drops the line', 'game update?', '"btn btn-xs btn-primary","disabled":false']) {
   assert.ok(lines.includes(expected) || lines.includes(JSON.stringify(expected).slice(1, -1)), expected)
 }
-// Vortex's .ltx warnings are hidden only when merging was on at startup
+// Vortex's .ltx and .script warnings are hidden only when their merge was on at startup
 const merging = require('../lib/merge')
 assert.strictEqual(merging.create({}, 'game').hidden, false)
+assert.strictEqual(merging.create({}, 'game').hiddenScripts, false)
 fs.mkdirSync(path.join(tmp, 'game'))
 fs.writeFileSync(path.join(tmp, 'game', 'merge-settings.json'), '{"enabled":true}')
 assert.strictEqual(merging.create({}, 'game').hidden, true)
+assert.strictEqual(merging.create({}, 'game').hiddenScripts, false)
+fs.writeFileSync(path.join(tmp, 'game', 'merge-settings.json'), '{"enabled":false,"scripts":true}')
+assert.strictEqual(merging.create({}, 'game').hidden, false)
+assert.strictEqual(merging.create({}, 'game').hiddenScripts, true)
+fs.writeFileSync(path.join(tmp, 'game', 'merge-settings.json'), '{"enabled":true}')
 
 // an old merge result is cleared even when there is nothing left to merge
 const vortex = require('vortex-api')

@@ -52,7 +52,7 @@ function main (context) {
       gogAppId: GOGAPP_ID,
       compatibleDownloads: [CLASSIC_ID],
       // merged files are not conflicts; the Mod conflicts page lists them
-      ignoreConflicts: merger.hidden ? ['**/*.ltx'] : []
+      ignoreConflicts: [merger.hidden && '**/*.ltx', merger.hiddenScripts && '**/*.script'].filter(Boolean)
     }
   })
   context.registerInstaller(`stalker-${GAME.key}-ee-mod`, 25, testSupportedContent,
