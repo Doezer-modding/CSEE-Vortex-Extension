@@ -5,6 +5,7 @@ const fsp = fs.promises
 const { openArchive } = require('./xrdb')
 const GAME = require('../game')
 const ltx = require('./ltx')
+const script = require('./script')
 const { hash, isLeftover, settingId } = require('./classic')
 
 const TEXT = /\.(ltx|script|xml)$/i
@@ -105,12 +106,21 @@ function mergeRules (items) {
 const olderThan = async (file, time) => !!time && (await fsp.stat(file)).mtimeMs < time
 
 // Files the mods disagree on, or whose lines can be kept or dropped. Only .ltx files
-// with an original can be merged; `merge` marks the ones that have to be.
-async function analyze (mods, archive, classic, { gameTime, lines = {} } = {}) {
+// with an original can be merged, and .script files with one when `scripts` is on and
+// no two mods change the same lines; `merge` marks the ones that have to be.
+async function analyze (mods, archive, classic, { gameTime, lines = {}, scripts = false } = {}) {
   const files = []
   for (const [file, owners] of await fileOwners(mods)) {
     const texts = await Promise.all(owners.map(o => read(o.full)))
     const shared = new Set(texts.map(t => t.replace(/\s+/g, ''))).size > 1
+    if (scripts && shared && file.endsWith('.script') && archive.has(file)) {
+      const { conflict } = script.mergeAll(archive.read(file).toString('latin1'), texts)
+      const entry = { file, rel: owners[0].rel, mods: owners.map(o => o.mod.name), shared, settings: [], items: [] }
+      files.push(conflict === undefined
+        ? { ...entry, mergeable: true, merge: true }
+        : { ...entry, mergeable: false, merge: false, overlap: owners[conflict].mod.name })
+      continue
+    }
     const mergeable = file.endsWith('.ltx') && archive.has(file)
     let settings = []
     const items = []

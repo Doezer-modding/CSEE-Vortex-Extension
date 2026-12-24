@@ -1,9 +1,10 @@
-// Hooks the .ltx merge into Vortex's deployment. Off until the user turns it on.
+// Hooks the .ltx and .script merges into Vortex's deployment. Off until the user turns them on.
 const path = require('path')
 const fsp = require('fs').promises
 const { log, selectors, util } = require('vortex-api')
 const { analyze, lineItems, mergeRules, olderThan, openChoices, originals } = require('./conflicts')
 const ltx = require('./ltx')
+const script = require('./script')
 const snapshot = require('./classic')
 
 function create (api, gameId, classicId) {
@@ -17,8 +18,9 @@ function create (api, gameId, classicId) {
   const userDir = () => path.join(util.getVortexPath('userData'), gameId)
   const settingsFile = () => path.join(userDir(), 'merge-settings.json')
   const baseDir = () => path.join(userDir(), 'originals')
+  // enabled: merge .ltx files; scripts: merge .script files
   // choices: clashing values; lines: keep or drop per line; origins: 'classic' or 'ee' per mod
-  let settings = { enabled: false, choices: {}, lines: {}, origins: {} }
+  let settings = { enabled: false, scripts: false, choices: {}, lines: {}, origins: {} }
 
   // null when the fingerprint file is missing: nothing is skipped then
   const classic = snapshot.load()
@@ -75,12 +77,14 @@ function create (api, gameId, classicId) {
     // without this the last result stays deployed after its mods are disabled
     await fsp.rm(path.join(selectors.installPathForGame(api.getState(), gameId), '__merged'),
       { recursive: true, force: true })
-    if (!settings.enabled) return
+    if (!settings.enabled && !settings.scripts) return
     byFolder = new Map(mods.map(mod => [path.basename(mod.dir).toLowerCase(), mod]))
     dataTime = await gameTime()
     const archive = originals(gameDir())
+    const wanted = file => file.file.endsWith('.script') ? settings.scripts : settings.enabled
     try {
-      for (const file of (await analyze(mods, archive, classic, { gameTime: dataTime, lines: settings.lines })).filter(f => f.merge)) {
+      const files = await analyze(mods, archive, classic, { gameTime: dataTime, lines: settings.lines, scripts: settings.scripts })
+      for (const file of files.filter(f => f.merge && wanted(f))) {
         const target = path.join(baseDir(), file.rel)
         await fsp.mkdir(path.dirname(target), { recursive: true })
         await fsp.writeFile(target, archive.read(file.file))
@@ -113,11 +117,16 @@ function create (api, gameId, classicId) {
       [target, path.join(baseDir(), rel), filePath].map(file => fsp.readFile(file, 'latin1')))
     let result
     try {
-      const folder = path.relative(selectors.installPathForGame(api.getState(), gameId), filePath)
-        .split(path.sep)[0].toLowerCase()
-      const rules = mergeRules(lineItems(original, mod, classic?.(key),
-        byFolder.get(folder) || { classic: false }, await olderThan(filePath, dataTime), settings.lines[key]))
-      result = ltx.mergeInto(merged, original, mod, chosen.get(key), rules.skip, rules.drop)
+      if (key.endsWith('.script')) {
+        result = script.mergeInto(merged, original, mod)
+        if (result === null) throw new Error('mods change the same lines')
+      } else {
+        const folder = path.relative(selectors.installPathForGame(api.getState(), gameId), filePath)
+          .split(path.sep)[0].toLowerCase()
+        const rules = mergeRules(lineItems(original, mod, classic?.(key),
+          byFolder.get(folder) || { classic: false }, await olderThan(filePath, dataTime), settings.lines[key]))
+        result = ltx.mergeInto(merged, original, mod, chosen.get(key), rules.skip, rules.drop)
+      }
     } catch (err) {
       // never block a deployment: behave as if the files were not merged
       log('warn', 'STALKER merge failed, using the mod file as is', { file: key, error: err.message })
