@@ -54,8 +54,8 @@ async function fileOwners (mods) {
 }
 
 // True when the mod's version of an item wins. By default an Enhanced Edition mod is
-// taken at its word, and an original Clear Sky mod is not: its old values and missing
-// lines come from the 2008 game. A line Enhanced Edition added, missing from a mod
+// taken at its word, and a classic mod is not: its old values and missing
+// lines come from the original game. A line Enhanced Edition added, missing from a mod
 // older than the game's data, probably arrived with an update and is kept.
 function follows (item, mod, override) {
   if (override) return override === 'mod'
@@ -214,7 +214,7 @@ const short = name => name.split(/ > |[.:]/).pop()
 
 // What one mod adds to, removes from and edits in the game's own files.
 // With the original game's fingerprints too, differences the mod did not make itself go to
-// `undone`: its copy still holds what the 2008 game had, before Enhanced Edition changed it.
+// `undone`: its copy still holds what the original game had, before Enhanced Edition changed it.
 async function assess (mod, archive, classic) {
   const files = []
   for (const rel of await walk(mod.dir)) {

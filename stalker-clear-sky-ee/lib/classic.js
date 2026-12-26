@@ -1,4 +1,4 @@
-// Fingerprints of what differed between the 2008 game and Enhanced Edition, so the
+// Fingerprints of what differed between the original game and Enhanced Edition, so the
 // original does not have to be installed. Built by tools/classic_snapshot.js.
 const crypto = require('crypto')
 const fs = require('fs')
