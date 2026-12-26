@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- Fixed: mods from the original game's Nexus page added from a file on disk failed their update check with a 404, because Vortex asked the Enhanced Edition's page. They are now pointed at the original game's page when Vortex starts, when the game is selected and after each install.
+- Fixed: removing a mod while a deployment was running could stop it with "Failed to deploy mods" (ENOENT) when that mod's file was being merged. The missing file is now left out and the deployment goes on.
+
 ## 1.1.0
 
 - New, off by default: **Merge .script files when deploying** on the Mod conflicts page. Mods that each add their own lines to the same script now both apply, merged line by line against the game's own copy. A change several mods make is applied once. When two mods change the same lines, or the game has no copy of the file, the file is not merged: the page names it and the mods, and mod order decides as before.

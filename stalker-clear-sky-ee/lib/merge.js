@@ -113,8 +113,16 @@ function create (api, gameId, classicId) {
     const key = relativeKey(filePath)
     const rel = plan.get(key)
     const target = path.join(mergeDir, rel)
-    const [merged, original, mod] = await Promise.all(
-      [target, path.join(baseDir(), rel), filePath].map(file => fsp.readFile(file, 'latin1')))
+    let merged, original, mod
+    try {
+      [merged, original, mod] = await Promise.all(
+        [target, path.join(baseDir(), rel), filePath].map(file => fsp.readFile(file, 'latin1')))
+    } catch (err) {
+      // the mod was removed while the deployment ran: leave its file out
+      if (err.code !== 'ENOENT') throw err
+      log('warn', 'STALKER merge skipped a missing file', { file: filePath })
+      return
+    }
     let result
     try {
       if (key.endsWith('.script')) {
