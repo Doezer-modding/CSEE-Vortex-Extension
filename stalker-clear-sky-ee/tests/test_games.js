@@ -7,11 +7,21 @@ const fs = require('fs')
 const os = require('os')
 
 const load = Module._load
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stalker-'))
-const vortex = { fs: {}, log () {}, util: { getVortexPath: () => tmp }, selectors: {}, actions: {} }
-Module._load = (name, ...rest) => name === 'vortex-api' ? vortex : load(name, ...rest)
-
 const base = path.join(__dirname, '..')
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stalker-'))
+const vortex = {
+  fs: {}, log () {}, util: { getVortexPath: () => tmp },
+  selectors: { activeGameId: state => state.gameId }, actions: {},
+  MainPage: { Header: 'header', Body: 'body' }
+}
+let pageState
+const react = {
+  createElement: (type, props, ...children) => ({ type, props, children }),
+  useState: () => [pageState.shift(), () => {}],
+  useEffect () {}
+}
+Module._load = (name, ...rest) => name === 'vortex-api' ? vortex
+  : name === 'react' ? react : load(name, ...rest)
 const ids = []
 
 async function main () {
@@ -23,15 +33,17 @@ async function main () {
     fs.copyFileSync(path.join(own, 'game.js'), path.join(stage, 'game.js'))
     fs.copyFileSync(path.join(own, 'lib', 'classic-data.json.gz'), path.join(stage, 'lib', 'classic-data.json.gz'))
 
-    let game, installer, onStart, state
+    let game, installer, merge, loadOrder, onStart
+    let activeGameId, state
     const handlers = {}
     const dispatched = []
     const api = {
-      getState: () => state,
+      getState: () => state || { gameId: activeGameId },
       store: { dispatch: action => dispatched.push(action) },
       events: { on: (event, fn) => { handlers[event] = fn } },
       onAsync () {}
     }
+    const pages = new Map()
     const add = id => ids.push(id)
     require(stage).default({
       api,
@@ -41,12 +53,37 @@ async function main () {
       registerTableAttribute: (table, attribute) => add(attribute.id),
       registerTest: add,
       registerAction () {},
-      registerMerge () {},
-      registerLoadOrder () {},
-      registerMainPage: (icon, title, page, options) => add(options.id)
+      registerMerge: (test, mergeFiles) => { merge = { test, mergeFiles } },
+      registerLoadOrder: info => { loadOrder = info },
+      registerMainPage: (icon, title, page, options) => {
+        add(options.id)
+        pages.set(title, { page, options })
+      }
     })
     add(game.id)
-    assert.strictEqual(game.id, require(path.join(stage, 'game.js')).id)
+    const { id, short, fsgame, classicId } = require(path.join(stage, 'game.js'))
+    assert.strictEqual(game.id, id)
+    assert.strictEqual(loadOrder.gameId, id)
+    assert.deepStrictEqual(game.details.compatibleDownloads, [classicId])
+    assert.strictEqual(typeof merge.test, 'function')
+    assert.strictEqual(typeof merge.mergeFiles, 'function')
+    assert.deepStrictEqual([...pages.keys()], ['Mod conflicts', 'Unmanaged files', 'Assistant'])
+    for (const { options } of pages.values()) {
+      activeGameId = id
+      assert.ok(options.visible(), folder)
+      activeGameId = 'another-game'
+      assert.ok(!options.visible(), folder)
+    }
+
+    pageState = [{
+      files: [{ file: 'example.ltx', mergeable: false, mods: ['Example'], items: [{}] }],
+      assessments: []
+    }, null, 0, false, {}]
+    const conflictsPage = pages.get('Mod conflicts')
+    const text = JSON.stringify(conflictsPage.page(conflictsPage.options.props()))
+    assert.ok(text.includes(`because the original ${short} had them`), folder)
+    assert.ok(text.includes(`what the original ${short} had`), folder)
+    assert.ok(!text.includes('2008'), folder)
 
     // a bare config folder lands in gamedata
     const file = path.join(config, 'system.ltx')
@@ -59,7 +96,6 @@ async function main () {
     assert.ok(facts(`gamedata/${config}/system.ltx`), `${folder}: no original-game data for system.ltx`)
 
     // each game merges its own fsgame file
-    const fsgame = require(path.join(stage, 'game.js')).fsgame
     const gameDir = path.join(tmp, folder + '-game')
     fs.mkdirSync(gameDir)
     fs.writeFileSync(path.join(gameDir, fsgame), '$game_data$ = true| true| $fs_root$| gamedata\\\r\n')
@@ -67,7 +103,6 @@ async function main () {
     assert.ok(originals.has(fsgame.toLowerCase()) && !originals.has('fsgame_other.ltx'), folder)
 
     // an original-game archive added from disk gets the original game's page for updates
-    const { id, classicId } = require(path.join(stage, 'game.js'))
     vortex.actions.setModAttribute = (gameId, modId, key, value) => ({ gameId, modId, key, value })
     state = {
       settings: { gameMode: { discovered: {} } },

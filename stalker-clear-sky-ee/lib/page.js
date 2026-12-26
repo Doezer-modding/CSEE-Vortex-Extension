@@ -52,7 +52,7 @@ async function collect (merger) {
       const result = await assess(mod, archive, classic)
       if (result.files.length) assessments.push({ ...result, id: mod.id, detected: mod.detected, name: mod.name, classic: mod.classic })
     }
-    // original Clear Sky mods first, then the ones removing the most
+    // classic mods first, then the ones removing the most
     assessments.sort((a, b) => b.classic - a.classic || b.removed - a.removed)
     return { files, assessments }
   } finally {
@@ -361,7 +361,7 @@ function Page ({ api, merger }) {
         : null),
     choosable.length
       ? panel('Lines to keep or drop',
-        h('p', null, 'Lines a mod lacks, and values it only has because the original 2008 game had them. ' +
+        h('p', null, `Lines a mod lacks, and values it only has because the original ${GAME.short} had them. ` +
           'Enhanced Edition mods are followed; for original ' + GAME.short + ' mods Enhanced Edition is kept. ' +
           'Set what a mod is made for in its row below.'),
         settings.enabled ? null : h('div', { className: 'alert alert-warning' },
@@ -372,7 +372,7 @@ function Page ({ api, merger }) {
       h('p', null, 'Compared with your game. "Removes" is in your game but not in the mod\'s copy, so the mod takes it out. ' +
         'Changes inside existing code cannot be judged, and textures and sounds are not assessed.'),
       h('p', null, '"Removes", "Adds" and "Changes" are the mod\'s own doing. ' +
-        '"Undoes EE" is where the mod only kept what the original 2008 game had.'),
+        `"Undoes EE" is where the mod only kept what the original ${GAME.short} had.`),
       data.assessments.map(mod => modRow(mod, open[mod.name],
         () => setOpen({ ...open, [mod.name]: !open[mod.name] }),
         (target, origin) => change(current => {

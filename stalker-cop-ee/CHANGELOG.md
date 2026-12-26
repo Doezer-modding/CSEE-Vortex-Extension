@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- The Mod conflicts page now names this game ("the original Call of Prypiat") instead of "the original 2008 game".
+
 ## 1.1.1
 
 - Fixed: mods from the original game's Nexus page added from a file on disk failed their update check with a 404, because Vortex asked the Enhanced Edition's page. They are now pointed at the original game's page when Vortex starts, when the game is selected and after each install.
