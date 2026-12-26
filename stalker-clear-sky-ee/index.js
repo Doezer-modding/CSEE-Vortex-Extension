@@ -1,7 +1,7 @@
 // Vortex extension for the S.T.A.L.K.E.R. Enhanced Editions
 const path = require('path')
 const { copyFile, readFile, rename, stat, writeFile } = require('fs').promises
-const { fs, log, selectors, util } = require('vortex-api')
+const { actions, fs, log, selectors, util } = require('vortex-api')
 const merging = require('./lib/merge')
 const { fromClassic } = require('./lib/classic')
 const { register: registerLoadOrder } = require('./lib/loadOrder')
@@ -94,6 +94,9 @@ function main (context) {
     if (game) {
       restoreFsgame(game).catch(err => log('warn', `${GAME.short}: could not restore ${FSGAME}`, err.message))
     }
+    fixClassicOrigins(context.api)
+    context.api.events.on('gamemode-activated', () => fixClassicOrigins(context.api))
+    context.api.events.on('did-install-mod', gameId => gameId === GAME_ID && fixClassicOrigins(context.api))
     context.api.onAsync('will-deploy', profileId => merger.prepare(profileId)
       .catch(err => context.api.showErrorNotification(`${GAME.short}: files will not be merged`, err)))
     context.api.onAsync('did-deploy', (profileId, deployment) =>
@@ -101,6 +104,16 @@ function main (context) {
         .catch(err => log('warn', `${GAME.short} deployment check failed`, err.message)))
   })
   return true
+}
+
+// An original-game archive added from disk is filed under Enhanced Edition, so Vortex asks the
+// Enhanced Edition page for its updates and gets a 404. Point it at the original game's page.
+function fixClassicOrigins (api) {
+  const state = api.getState()
+  const wrong = Object.values(state.persistent.mods[GAME_ID] || {})
+    .filter(mod => mod.attributes?.downloadGame !== CLASSIC_ID && fromClassic(mod, state, CLASSIC_ID))
+  for (const mod of wrong) api.store.dispatch(actions.setModAttribute(GAME_ID, mod.id, 'downloadGame', CLASSIC_ID))
+  return wrong.map(mod => mod.id)
 }
 
 // What the Assistant page may read. Each source is only read when the user ticks it.
