@@ -70,6 +70,29 @@ async function checkScriptPatch (installer, id, gameDir, config) {
   assert.deepStrictEqual(fs.readFileSync(path.join(extracted, instructions[1].source)),
     Buffer.from('first\r\nhook()\r\n-- \xe9\r\n', 'latin1'))
   assert.ok(!fs.existsSync(path.join(gameDir, 'gamedata')))
+
+  const localized = path.join('payload', 'text', 'zh_tw', 'custom.xml')
+  const v2 = fs.mkdtempSync(path.join(tmp, 'patch-v2-'))
+  const saveV2 = inserts => fs.writeFileSync(path.join(v2, manifest),
+    JSON.stringify({ format: 2, patches: [{ file: patch.file, sha256: patch.sha256, inserts }] }))
+  const installV2 = (...extra) => installer.install([...files, localized, ...extra], v2)
+  const inserts = [{ offset: 0, insert: 'before()\r\n' }, { offset: original.length, insert: 'after()\r\n' }]
+  saveV2([...inserts].reverse())
+  await assert.rejects(installV2, /out-of-order patch offset/)
+  saveV2([inserts[0], inserts[0]])
+  await assert.rejects(installV2, /out-of-order patch offset/)
+  saveV2(inserts)
+  await assert.rejects(() => installV2('payload/text/../custom.xml'), /Unexpected file/)
+  assert.deepStrictEqual(fs.readdirSync(v2), [manifest])
+  const result = await installV2()
+  assert.deepStrictEqual(result.instructions.map(x => x.destination), [
+    path.join('gamedata', config, 'ui', 'custom.xml'),
+    path.join('gamedata', config, 'text', 'zh_tw', 'custom.xml'),
+    path.join('gamedata', 'scripts', 'test.script')
+  ])
+  assert.deepStrictEqual(fs.readFileSync(path.join(v2, result.instructions[2].source)),
+    Buffer.from('before()\r\nfirst\r\n-- \xe9\r\nafter()\r\n', 'latin1'))
+  assert.ok(!fs.existsSync(path.join(gameDir, 'gamedata')))
 }
 
 async function main () {
