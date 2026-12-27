@@ -1,6 +1,7 @@
 // Run with: node tests/test_games.js
 // Loads the shared code once per game, staged the way tools/package.py lays out each ZIP.
 const assert = require('assert')
+const { createHash } = require('crypto')
 const Module = require('module')
 const path = require('path')
 const fs = require('fs')
@@ -23,6 +24,53 @@ const react = {
 Module._load = (name, ...rest) => name === 'vortex-api' ? vortex
   : name === 'react' ? react : load(name, ...rest)
 const ids = []
+
+async function checkScriptPatch (installer, id, gameDir, config) {
+  const name = 'scripts/test.script'
+  const original = Buffer.from('first\r\n-- \xe9\r\n', 'latin1')
+  const table = Buffer.alloc(18 + name.length)
+  table.writeUInt16LE(table.length - 2)
+  table.writeUInt32LE(original.length, 2)
+  table.writeUInt32LE(original.length, 6)
+  table.write(name, 14)
+  table.writeUInt32LE(8 + table.length, table.length - 4)
+  const header = Buffer.alloc(8)
+  header.writeUInt32LE(1)
+  header.writeUInt32LE(table.length, 4)
+  fs.mkdirSync(path.join(gameDir, 'resources'))
+  fs.writeFileSync(path.join(gameDir, 'resources', 'configs.db'), Buffer.concat([header, table, original]))
+
+  const extracted = fs.mkdtempSync(path.join(tmp, 'patch-'))
+  const manifest = 'xray-script-patches.json'
+  const asset = path.join('payload', 'custom.xml')
+  const files = [manifest, asset, 'README.txt']
+  const patch = {
+    file: 'test.script',
+    offset: 7,
+    sha256: createHash('sha256').update(original).digest('hex'),
+    insert: 'hook()\r\n'
+  }
+  const save = changes => fs.writeFileSync(path.join(extracted, manifest),
+    JSON.stringify({ format: 1, patches: [{ ...patch, ...changes }] }))
+  const install = () => installer.install(files, extracted)
+
+  assert.ok((await installer.test(files, id)).supported)
+  save({ sha256: '0'.repeat(64) })
+  await assert.rejects(install, /Stock test\.script does not match/)
+  save({ file: '../test.script' })
+  await assert.rejects(install, /Invalid script patch/)
+  assert.deepStrictEqual(fs.readdirSync(extracted), [manifest])
+
+  save({})
+  const { instructions } = await install()
+  assert.deepStrictEqual(instructions.map(({ type, destination }) => [type, destination]), [
+    ['copy', path.join('gamedata', config, 'ui', 'custom.xml')],
+    ['copy', path.join('gamedata', 'scripts', 'test.script')]
+  ])
+  assert.deepStrictEqual(fs.readFileSync(path.join(extracted, instructions[1].source)),
+    Buffer.from('first\r\nhook()\r\n-- \xe9\r\n', 'latin1'))
+  assert.ok(!fs.existsSync(path.join(gameDir, 'gamedata')))
+}
 
 async function main () {
   for (const [folder, config] of [['stalker-clear-sky-ee', 'configs'], ['stalker-soc-ee', 'config'], ['stalker-cop-ee', 'configs']]) {
@@ -101,6 +149,13 @@ async function main () {
     fs.writeFileSync(path.join(gameDir, fsgame), '$game_data$ = true| true| $fs_root$| gamedata\\\r\n')
     const originals = require(path.join(stage, 'lib', 'conflicts.js')).withFsgame({ has: () => false }, gameDir)
     assert.ok(originals.has(fsgame.toLowerCase()) && !originals.has('fsgame_other.ltx'), folder)
+
+    if (folder !== 'stalker-clear-sky-ee') {
+      state = { settings: { gameMode: { discovered: { [id]: { path: gameDir } } } } }
+      await checkScriptPatch(installer, id, gameDir, config)
+    } else {
+      assert.ok(!(await installer.test(['xray-script-patches.json'], id)).supported)
+    }
 
     // an original-game archive added from disk gets the original game's page for updates
     vortex.actions.setModAttribute = (gameId, modId, key, value) => ({ gameId, modId, key, value })

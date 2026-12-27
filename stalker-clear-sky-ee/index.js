@@ -7,6 +7,7 @@ const { fromClassic } = require('./lib/classic')
 const { register: registerLoadOrder } = require('./lib/loadOrder')
 const manual = require('./lib/manual')
 const assistant = require('./lib/assistant')
+const scriptPatch = require('./lib/scriptPatch')
 const GAME = require('./game')
 
 const PAGE_ID = `stalker-${GAME.key}-conflicts`
@@ -40,7 +41,7 @@ function main (context) {
     queryPath: findGame,
     supportedTools: [],
     queryModPath: () => '.',
-    logo: 'gameart.png',
+    logo: GAME.key === 'cop' ? undefined : 'gameart.png',
     executable: () => 'xrEngine.exe',
     requiredFiles: [FSGAME],
     setup: discovery => fs.ensureDirWritableAsync(discovery.path, () => Promise.resolve()),
@@ -232,9 +233,13 @@ function testSupportedContent (files, gameId) {
     path.basename(file).toLowerCase() === 'moduleconfig.xml' &&
     path.basename(path.dirname(file)).toLowerCase() === 'fomod')
   return Promise.resolve({
-    supported: gameId === GAME_ID && !isFomod && findLayout(files) !== null,
+    supported: gameId === GAME_ID && !isFomod && (isScriptPatch(files) || findLayout(files) !== null),
     requiredFiles: []
   })
+}
+
+function isScriptPatch (files) {
+  return (GAME.key === 'cop' || GAME.key === 'soc') && files.includes(scriptPatch.MANIFEST)
 }
 
 // X-Ray text files that differ only in whitespace behave the same
@@ -256,6 +261,10 @@ async function isStockFsgame (api, file) {
 }
 
 async function installContent (api, files, destinationPath) {
+  if (isScriptPatch(files)) {
+    const gameDir = api.getState().settings.gameMode.discovered[GAME_ID]?.path
+    return scriptPatch.install(files, destinationPath, gameDir, GAME)
+  }
   const { prefix, target, dbOnly } = findLayout(files)
   const kept = []
   for (const file of files) {

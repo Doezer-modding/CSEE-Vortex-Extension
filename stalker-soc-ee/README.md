@@ -8,6 +8,27 @@ shortcut and Assistant as Clear Sky. See the [feature parity and compatibility n
 Bare configuration folders use `config` (singular); a mod made for Clear Sky does not become
 compatible just by changing that folder name.
 
+As of 1.1.3, patch-only archives can be installed like other mods, without an
+external patch tool. The extension reads the originals from the installed
+game's `resources/configs.db` and generates patched files in Vortex staging.
+Deployment and script merging work as for other mods.
+
+### Patch-only archives
+
+Put `xray-script-patches.json` at the archive root with `format: 1` and a
+`patches` array. Each entry supplies `file` (a lowercase `.script` basename),
+`sha256` (the lowercase SHA-256 of the exact original file), `offset` (a
+zero-based byte position in the original), and `insert` (ASCII text, including
+line endings). Each script may be patched once. If the stock file does not
+match, installation stops without changing the game.
+
+An optional flat `payload/` folder may hold original `.script` and `.xml`
+files. These go to `gamedata/scripts` and `gamedata/config/ui`, respectively.
+Use lowercase letters, digits, underscores, or hyphens in file names. An
+optional root `README.txt` is not deployed.
+
+### Building the extension
+
 Build it from the repository root:
 
 ```
