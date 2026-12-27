@@ -14,6 +14,10 @@ on:
         type: choice
         options: [stalker-clear-sky-ee, stalker-soc-ee, stalker-cop-ee]
         default: stalker-clear-sky-ee
+      changelog:
+        description: Changelog for the published version (optional)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -39,12 +43,12 @@ jobs:
           python tools/package.py --game "$GAME"
           version=$(tr -d '\r\n' < "../$GAME/VERSION")
           case "$GAME" in
-            stalker-clear-sky-ee) name=StalkerClearSkyEE; var=NEXUS_FILE_ID ;;
-            stalker-soc-ee) name=StalkerShadowOfChornobylEE; var=NEXUS_FILE_ID_SOC ;;
-            stalker-cop-ee) name=StalkerCallOfPrypiatEE; var=NEXUS_FILE_ID_COP ;;
+            stalker-clear-sky-ee) name=StalkerClearSkyEE; var=NEXUS_FILE_ID; mod_id=9856949947054 ;;
+            stalker-soc-ee) name=StalkerShadowOfChornobylEE; var=NEXUS_FILE_ID_SOC; mod_id=9856949947117 ;;
+            stalker-cop-ee) name=StalkerCallOfPrypiatEE; var=NEXUS_FILE_ID_COP; mod_id=9856949947118 ;;
           esac
           zip="stalker-clear-sky-ee/dist/$name-Vortex-$version.zip"
-          { echo "zip=$zip"; echo "version=$version"; echo "var=$var"; } >> "$GITHUB_OUTPUT"
+          { echo "zip=$zip"; echo "version=$version"; echo "var=$var"; echo "mod_id=$mod_id"; } >> "$GITHUB_OUTPUT"
 
       - name: Check the file ID is set
         env:
@@ -59,3 +63,5 @@ jobs:
           filename: ${{ steps.mod.outputs.zip }}
           version: ${{ steps.mod.outputs.version }}
           update_mod_version: true
+          mod_id: ${{ inputs.changelog && steps.mod.outputs.mod_id || '' }}
+          changelog: ${{ inputs.changelog }}

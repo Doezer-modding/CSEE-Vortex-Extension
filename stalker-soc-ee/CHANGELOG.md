@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4
+
+- Patch-only mods can add code at multiple positions in one script and supply translation XML files. Existing patches still install as before.
+
 ## 1.1.3
 
 - Installs patch-only mods that use the `xray-script-patches.json` format. Vortex applies each patch to the player's own copy of the stock script when installing, so the download does not need to include replacement game scripts.

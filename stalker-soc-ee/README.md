@@ -27,6 +27,13 @@ files. These go to `gamedata/scripts` and `gamedata/config/ui`, respectively.
 Use lowercase letters, digits, underscores, or hyphens in file names. An
 optional root `README.txt` is not deployed.
 
+From 1.1.4, SoC also accepts `format: 2`. Replace each entry's `offset` and
+`insert` with an `inserts` array of `{ "offset": ..., "insert": ... }`
+objects, ordered by strictly increasing offset. Every offset still refers
+to the unpatched script. Format 2 also accepts
+`payload/text/<language>/<name>.xml`, written to
+`gamedata/config/text/<language>/<name>.xml`.
+
 ### Building the extension
 
 Build it from the repository root:
