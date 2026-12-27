@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3
+
+- Installs patch-only mods that use the `xray-script-patches.json` format. Vortex applies each patch to the player's own copy of the stock script when installing, so the download does not need to include replacement game scripts.
+- Uses Vortex's normal game tile instead of bundling the game's cover art.
+
 ## 1.1.2
 
 - The Mod conflicts page now names this game ("the original Call of Prypiat") instead of "the original 2008 game".

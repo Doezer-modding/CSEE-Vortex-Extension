@@ -6,7 +6,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PAYLOAD = ('info.json', 'index.js', 'game.js', 'lib/assistant.js', 'lib/assistantPage.js', 'lib/classic.js', 'lib/classic-data.json.gz', 'lib/conflicts.js', 'lib/loadOrder.js', 'lib/ltx.js', 'lib/manual.js', 'lib/markdown.js', 'lib/merge.js', 'lib/page.js', 'lib/script.js', 'lib/xrdb.js', 'gameart.png', 'README.md', 'CHANGELOG.md', 'LICENSE')
+PAYLOAD = ('info.json', 'index.js', 'game.js', 'lib/assistant.js', 'lib/assistantPage.js', 'lib/classic.js', 'lib/classic-data.json.gz', 'lib/conflicts.js', 'lib/loadOrder.js', 'lib/ltx.js', 'lib/manual.js', 'lib/markdown.js', 'lib/merge.js', 'lib/page.js', 'lib/script.js', 'lib/scriptPatch.js', 'lib/xrdb.js', 'gameart.png', 'README.md', 'CHANGELOG.md', 'LICENSE')
 
 
 # folder of each game -> ZIP name. A file in that folder replaces the shared one.
@@ -33,6 +33,8 @@ def build(output, game=ROOT.name):
     archive = output / f'{GAMES[game]}-Vortex-{version}.zip'
     with zipfile.ZipFile(archive, 'w') as z:
         for name in sorted(PAYLOAD):
+            if game == 'stalker-cop-ee' and name == 'gameart.png':
+                continue
             # a game may have no fingerprints of its original
             if name.endswith('classic-data.json.gz') and not source(name, game).exists():
                 continue

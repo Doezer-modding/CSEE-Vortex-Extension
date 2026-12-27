@@ -5,7 +5,8 @@ $ErrorActionPreference = 'Stop'
 $source = Join-Path $PSScriptRoot 'stalker-clear-sky-ee'
 $own = Join-Path $PSScriptRoot $Game
 $destination = Join-Path $env:APPDATA "Vortex\plugins\$Game"
-$files = @(Join-Path $source 'index.js') + ('game.js', 'info.json', 'gameart.png' | ForEach-Object { Join-Path $own $_ })
+$files = @(Join-Path $source 'index.js') + ('game.js', 'info.json' | ForEach-Object { Join-Path $own $_ })
+if ($Game -ne 'stalker-cop-ee') { $files += Join-Path $own 'gameart.png' }
 
 # Remove nothing if the source is incomplete
 foreach ($file in $files) {

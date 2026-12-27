@@ -32,7 +32,10 @@ class PackageTests(unittest.TestCase):
             with zipfile.ZipFile(package.build(output)) as clear_sky:
                 for game in package.GAMES.keys() - {ROOT.name}:
                     with self.subTest(game=game), zipfile.ZipFile(package.build(output, game)) as sibling:
-                        self.assertEqual(set(sibling.namelist()), set(clear_sky.namelist()))
+                        expected = set(clear_sky.namelist())
+                        if game == 'stalker-cop-ee':
+                            expected.remove('gameart.png')
+                        self.assertEqual(set(sibling.namelist()), expected)
                         for name in sibling.namelist():
                             if name in package.OWN:
                                 self.assertEqual(sibling.read(name), (ROOT.parent / game / name).read_bytes(), name)
